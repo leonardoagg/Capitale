@@ -79,6 +79,33 @@ test("archivia una posizione mantenendo lo storico e togliendola dalla fotografi
   database.close();
 });
 
+test("corregge una fotografia e i valori correnti nella stessa transazione", async () => {
+  const database = await CapitaleDatabase.open();
+  const position = { id: "correct-position", type: "etf", name: "ETF corretto", status: "active", currentValueCents: 1000, investedCapitalCents: 800, valuedOn: "2026-11-27" };
+  const snapshot = { id: "correct-snapshot", effectiveDate: "2026-11-27", createdAt: "2026-11-27T10:00:00.000Z" };
+  await database.saveWealthSnapshot({ positions: [position], snapshot, snapshotItems: [{ id: "correct-old-item", snapshotId: snapshot.id, positionId: position.id, type: "etf", name: position.name, valueCents: 1000, investedCapitalCents: 800 }] });
+  await database.updateWealthSnapshot({
+    snapshot: { ...snapshot, updatedAt: "2026-11-27T11:00:00.000Z" },
+    positions: [{ ...position, currentValueCents: 1200, investedCapitalCents: 900, updatedAt: "2026-11-27T11:00:00.000Z" }],
+    snapshotItems: [{ id: "correct-new-item", snapshotId: snapshot.id, positionId: position.id, type: "etf", name: position.name, valueCents: 1200, investedCapitalCents: 900 }]
+  });
+  assert.deepEqual(await database.get(STORE.positions, position.id), { ...position, currentValueCents: 1200, investedCapitalCents: 900, updatedAt: "2026-11-27T11:00:00.000Z" });
+  assert.equal((await database.get(STORE.snapshots, snapshot.id)).updatedAt, "2026-11-27T11:00:00.000Z");
+  assert.deepEqual((await database.getAllByIndex(STORE.snapshotItems, "by-snapshot", snapshot.id)).map((item) => item.id), ["correct-new-item"]);
+  database.close();
+});
+
+test("elimina una fotografia e soltanto le sue righe storiche", async () => {
+  const database = await CapitaleDatabase.open();
+  await database.put(STORE.positions, { id: "retain-position", type: "cash", name: "Resta attuale", status: "active", currentValueCents: 500 });
+  await database.saveWealthSnapshot({ positions: [], snapshot: { id: "remove-snapshot", effectiveDate: "2026-11-26", createdAt: "2026-11-26T10:00:00.000Z" }, snapshotItems: [{ id: "remove-item", snapshotId: "remove-snapshot", positionId: "retain-position", type: "cash", name: "Storico", valueCents: 400 }] });
+  await database.deleteWealthSnapshot("remove-snapshot");
+  assert.equal(await database.get(STORE.snapshots, "remove-snapshot"), undefined);
+  assert.deepEqual(await database.getAllByIndex(STORE.snapshotItems, "by-snapshot", "remove-snapshot"), []);
+  assert.equal((await database.get(STORE.positions, "retain-position")).currentValueCents, 500);
+  database.close();
+});
+
 test("cancella tutti i dati e ripristina soltanto le categorie predefinite", async () => {
   const database = await CapitaleDatabase.open();
   await database.put(STORE.movements, { id: "erase-movement", kind: "income", amountCents: 1, categoryId: "income-other", date: "2026-11-27" });

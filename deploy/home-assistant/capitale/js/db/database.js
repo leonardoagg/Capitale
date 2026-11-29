@@ -78,6 +78,53 @@ export class CapitaleDatabase {
     } catch (error) { try { transaction.abort(); } catch { /* complete */ } throw new DatabaseError("Cancellazione posizione non riuscita.", error); }
   }
 
+  async updateWealthSnapshot({ snapshot, snapshotItems, positions = [] }) {
+    const names = [STORE.positions, STORE.snapshots, STORE.snapshotItems];
+    let transaction;
+    try { transaction = this.#db.transaction(names, "readwrite"); } catch (error) { throw new DatabaseError("Transazione per la correzione dello storico non disponibile.", error); }
+    const completion = transactionDone(transaction);
+    try {
+      const positionStore = transaction.objectStore(STORE.positions);
+      const snapshotStore = transaction.objectStore(STORE.snapshots);
+      const itemStore = transaction.objectStore(STORE.snapshotItems);
+      const request = itemStore.index("by-snapshot").openCursor(IDBKeyRange.only(snapshot.id));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (cursor) { cursor.delete(); cursor.continue(); return; }
+        for (const position of positions) positionStore.put(position);
+        snapshotStore.put(snapshot);
+        for (const item of snapshotItems) itemStore.put(item);
+      };
+      request.onerror = () => transaction.abort();
+      await completion;
+    } catch (error) {
+      try { transaction.abort(); } catch { /* transaction already completed */ }
+      throw error instanceof DatabaseError ? error : new DatabaseError("Correzione dello storico patrimoniale non riuscita.", error);
+    }
+  }
+
+  async deleteWealthSnapshot(snapshotId) {
+    const names = [STORE.snapshots, STORE.snapshotItems];
+    let transaction;
+    try { transaction = this.#db.transaction(names, "readwrite"); } catch (error) { throw new DatabaseError("Transazione per l'eliminazione dello storico non disponibile.", error); }
+    const completion = transactionDone(transaction);
+    try {
+      const snapshotStore = transaction.objectStore(STORE.snapshots);
+      const itemStore = transaction.objectStore(STORE.snapshotItems);
+      const request = itemStore.index("by-snapshot").openCursor(IDBKeyRange.only(snapshotId));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (cursor) { cursor.delete(); cursor.continue(); return; }
+        snapshotStore.delete(snapshotId);
+      };
+      request.onerror = () => transaction.abort();
+      await completion;
+    } catch (error) {
+      try { transaction.abort(); } catch { /* transaction already completed */ }
+      throw error instanceof DatabaseError ? error : new DatabaseError("Eliminazione dello storico patrimoniale non riuscita.", error);
+    }
+  }
+
   async clearAllFinancialData() {
     return this.#run([STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements], "readwrite", (stores) =>
       Promise.all(stores.map((store) => requestToPromise(store.clear(), "Pulizia locale non riuscita."))));

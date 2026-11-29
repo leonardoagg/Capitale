@@ -14,7 +14,7 @@ const NAV_ITEMS = [["home", "⌂", "Home"], ["wealth", "◫", "Patrimonio"], ["m
 
 export function renderShell(root, { database }) {
   if (!database) return renderFatalError(root, new Error("Non è possibile inizializzare l’archivio locale su questo dispositivo."));
-  const state = { current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], categories: [], editingPositionId: null, editingMovementId: null, addingPosition: false, addingMovement: false, bulkWealthUpdate: false, categoriesPanel: false, backupPanel: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", database };
+  const state = { current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], categories: [], editingPositionId: null, editingMovementId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, backupPanel: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", database };
   const render = () => root.replaceChildren(createApp(state, render));
   state.refreshPositions = async () => { [state.positions, state.snapshots, state.snapshotItems, state.movements, state.categories, state.settings] = await Promise.all([database.getAll(STORE.positions), database.getAll(STORE.snapshots), database.getAll(STORE.snapshotItems), database.getAll(STORE.movements), database.getAll(STORE.categories), database.getAll(STORE.settings)]); render(); };
   state.initialize = async () => { state.pinRecord = await database.get(STORE.security, "pin"); state.locked = Boolean(state.pinRecord); state.ready = true; await state.refreshPositions(); };
@@ -93,10 +93,64 @@ function wealthView(state, render) {
   const card = element("section", "section-card");
   card.append(element("p", "card-label", "Totale attuale"), element("strong", "hero-value", hidden(state, formatEuro(summary.totalCents))), element("p", "hint", `${state.positions.filter((position) => position.status !== "archived").length} posizioni attive`));
   const update = button("Aggiorna patrimonio", "Aggiorna tutte le posizioni", "secondary-button"); update.addEventListener("click", () => { state.bulkWealthUpdate = true; render(); });
+  const history = button("Storico", "Apri storico patrimoniale", "secondary-button"); history.addEventListener("click", () => { state.historyPanel = true; render(); });
   const add = button("Aggiungi posizione", "Aggiungi posizione", "primary-button"); add.addEventListener("click", () => { state.addingPosition = true; render(); });
-  const actions = element("div", "form-actions"); actions.append(update, add);
-  fragment.append(card, actions, positionList(state, render)); if (state.addingPosition) fragment.append(modal("Aggiungi posizione", positionForm(state, render, null), () => { state.addingPosition = false; render(); })); if (state.bulkWealthUpdate) fragment.append(modal("Aggiorna patrimonio", bulkWealthForm(state, render), () => { state.bulkWealthUpdate = false; render(); }));
+  const actions = element("div", "form-actions"); actions.append(update, history, add);
+  fragment.append(card, actions, positionList(state, render)); if (state.addingPosition) fragment.append(modal("Aggiungi posizione", positionForm(state, render, null), () => { state.addingPosition = false; render(); })); if (state.bulkWealthUpdate) fragment.append(modal("Aggiorna patrimonio", bulkWealthForm(state, render), () => { state.bulkWealthUpdate = false; render(); })); if (state.historyPanel) fragment.append(modal("Storico patrimonio", wealthHistoryPanel(state, render), () => { state.historyPanel = false; state.editingSnapshotId = null; render(); }));
   return fragment;
+}
+
+function wealthHistoryPanel(state, render) {
+  const panel = element("section", "backup-panel");
+  const snapshots = [...state.snapshots].sort(compareSnapshotsDescending);
+  if (!snapshots.length) { panel.append(element("p", "empty-copy", "Nessuna fotografia patrimoniale registrata.")); return panel; }
+  if (state.editingSnapshotId) {
+    const snapshot = state.snapshots.find((item) => item.id === state.editingSnapshotId);
+    if (snapshot) panel.append(snapshotCorrectionForm(state, render, snapshot));
+    return panel;
+  }
+  panel.append(element("p", "empty-copy", "Le correzioni cambiano solo la fotografia selezionata. Eliminare una fotografia non modifica le posizioni attuali."));
+  const list = element("section", "position-list");
+  for (const snapshot of snapshots) {
+    const items = state.snapshotItems.filter((item) => item.snapshotId === snapshot.id);
+    const row = element("article", "position-row"); const copy = element("div"); const actions = element("div", "position-actions");
+    copy.append(element("strong", "position-name", formatCivilDate(snapshot.effectiveDate)), element("p", "metric-detail", `${items.length} posizioni · ${hidden(state, formatEuro(items.reduce((sum, item) => sum + item.valueCents, 0)))}`));
+    const edit = button("Correggi", `Correggi fotografia del ${formatCivilDate(snapshot.effectiveDate)}`, "text-button");
+    edit.addEventListener("click", () => { state.editingSnapshotId = snapshot.id; render(); });
+    const remove = button("Elimina", `Elimina fotografia del ${formatCivilDate(snapshot.effectiveDate)}`, "text-button danger-button");
+    remove.addEventListener("click", async () => { if (!window.confirm(`Eliminare la fotografia del ${formatCivilDate(snapshot.effectiveDate)}? Le posizioni attuali non saranno modificate.`)) return; await state.database.deleteWealthSnapshot(snapshot.id); await state.refreshPositions(); });
+    actions.append(edit, remove); row.append(copy, actions); list.append(row);
+  }
+  panel.append(list); return panel;
+}
+
+function snapshotCorrectionForm(state, render, snapshot) {
+  const form = element("form", "position-form");
+  const items = state.snapshotItems.filter((item) => item.snapshotId === snapshot.id);
+  const isLatest = state.snapshots.length && state.snapshots.slice().sort(compareSnapshotsDescending)[0].id === snapshot.id;
+  form.append(element("p", "feature-note", isLatest ? "Questa è l'ultima fotografia: la correzione aggiornerà anche i valori correnti delle posizioni ancora attive." : "Questa è una fotografia storica: i valori correnti delle posizioni non saranno modificati."));
+  const fields = items.map((item) => {
+    const value = inputField(`${item.name} — valore (€)`, `snapshot-value-${item.id}`, "text", "0,00"); value.input.value = String(item.valueCents / 100).replace(".", ","); value.input.inputMode = "decimal";
+    let capital = null;
+    if (["etf", "bond"].includes(item.type)) { capital = inputField(`${item.name} — capitale investito (€)`, `snapshot-capital-${item.id}`, "text", "0,00"); capital.input.value = item.investedCapitalCents == null ? "" : String(item.investedCapitalCents / 100).replace(".", ","); capital.input.inputMode = "decimal"; }
+    form.append(value.wrapper); if (capital) form.append(capital.wrapper); return { item, value, capital };
+  });
+  const error = element("p", "form-error"); error.setAttribute("role", "alert"); const save = button("Salva correzione", "Salva correzione dello storico", "primary-button"); save.type = "submit"; const cancel = button("Annulla", "Annulla correzione", "secondary-button"); cancel.addEventListener("click", () => { state.editingSnapshotId = null; render(); }); const actions = element("div", "form-actions"); actions.append(cancel, save); form.append(error, actions);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault(); error.textContent = ""; save.disabled = true;
+    try {
+      const now = new Date().toISOString();
+      const snapshotItems = fields.map(({ item, value, capital }) => ({ ...item, valueCents: parseEuroToCents(value.input.value, { allowNegative: true }), investedCapitalCents: capital ? parseEuroToCents(capital.input.value) : item.investedCapitalCents ?? null }));
+      const itemByPositionId = new Map(snapshotItems.map((item) => [item.positionId, item]));
+      const positions = isLatest ? state.positions.filter((position) => position.status !== "archived" && itemByPositionId.has(position.id)).map((position) => {
+        const item = itemByPositionId.get(position.id); return { ...position, currentValueCents: item.valueCents, investedCapitalCents: ["etf", "bond"].includes(position.type) ? item.investedCapitalCents : position.investedCapitalCents, valuedOn: snapshot.effectiveDate, updatedAt: now };
+      }) : [];
+      for (const position of positions) assertPosition(position);
+      await state.database.updateWealthSnapshot({ snapshot: { ...snapshot, updatedAt: now }, snapshotItems, positions });
+      state.editingSnapshotId = null; await state.refreshPositions();
+    } catch (exception) { error.textContent = exception.message || "Non è stato possibile correggere la fotografia."; save.disabled = false; }
+  });
+  return form;
 }
 
 function positionList(state, render) {
@@ -272,6 +326,10 @@ function filterWealthHistory(history, range) {
 
 function latestSnapshotForDate(snapshots, effectiveDate) {
   return snapshots.filter((snapshot) => snapshot.effectiveDate === effectiveDate).sort((left, right) => `${right.createdAt}${right.id}`.localeCompare(`${left.createdAt}${left.id}`))[0];
+}
+
+function compareSnapshotsDescending(left, right) {
+  return `${right.effectiveDate}${right.createdAt ?? ""}${right.id}`.localeCompare(`${left.effectiveDate}${left.createdAt ?? ""}${left.id}`);
 }
 
 function snapshotItemsFor(snapshotId, positions) {
