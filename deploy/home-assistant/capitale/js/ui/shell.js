@@ -3,7 +3,7 @@ import { formatCivilDate, todayCivilDate } from "../domain/date.js";
 import { formatEuro, parseEuroToCents } from "../domain/money.js";
 import { assertPosition } from "../domain/validation.js";
 import { assertMovement } from "../domain/validation.js";
-import { calculateWealthHistory, calculateWealthSummary, calculateWealthVariation } from "../domain/wealth.js";
+import { calculateInvestmentHistory, calculateWealthAllocation, calculateWealthHistory, calculateWealthSummary, calculateWealthVariation, WEALTH_TYPE_LABELS } from "../domain/wealth.js";
 import { calculateMonthlyHistory, calculateMonthlySummary } from "../domain/movements.js";
 import { createBackup, restoreBackup, validateBackup } from "../backup/backup.js";
 import { decryptBackup, encryptBackup } from "../backup/crypto.js";
@@ -340,7 +340,27 @@ function analysisView(state, render) {
     }
   }
   card.append(svg, element("p", "metric-detail", state.amountsHidden ? "Importi nascosti" : `Da ${formatEuro(history[0].totalCents)} a ${formatEuro(history.at(-1).totalCents)}`));
-  section.append(card, movementAnalysisCard(state)); return section;
+  section.append(card, allocationAnalysisCard(state), investmentAnalysisCard(state), movementAnalysisCard(state)); return section;
+}
+
+function allocationAnalysisCard(state) {
+  const card = element("section", "chart-card"); card.append(element("h2", "setting-title", "Distribuzione patrimoniale"));
+  const allocation = calculateWealthAllocation(state.positions);
+  if (!allocation) { card.append(element("p", "empty-copy", "La ripartizione non è significativa con patrimonio nullo o posizioni negative.")); return card; }
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", `0 0 360 ${allocation.length * 34 + 16}`); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Distribuzione del patrimonio per tipologia");
+  const colors = { checking: "#7299EA", deposit: "#E3B66F", cash: "#69D6A5", etf: "#A78BDF", bond: "#F07878" };
+  allocation.forEach((item, index) => { const y = 10 + index * 34; const label = document.createElementNS("http://www.w3.org/2000/svg", "text"); label.setAttribute("x", "0"); label.setAttribute("y", y + 10); label.setAttribute("class", "chart-label"); label.textContent = WEALTH_TYPE_LABELS[item.type]; const bar = document.createElementNS("http://www.w3.org/2000/svg", "rect"); bar.setAttribute("x", "130"); bar.setAttribute("y", y); bar.setAttribute("width", String(item.percent * 1.8)); bar.setAttribute("height", "15"); bar.setAttribute("rx", "4"); bar.setAttribute("fill", colors[item.type]); const value = document.createElementNS("http://www.w3.org/2000/svg", "text"); value.setAttribute("x", "318"); value.setAttribute("y", y + 11); value.setAttribute("text-anchor", "end"); value.setAttribute("class", "chart-label"); value.textContent = state.amountsHidden ? "••••" : `${item.percent.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%`; svg.append(label, bar, value); });
+  card.append(svg); return card;
+}
+
+function investmentAnalysisCard(state) {
+  const card = element("section", "chart-card"); card.append(element("h2", "setting-title", "Andamento investimenti"));
+  const history = calculateInvestmentHistory(state.snapshots, state.snapshotItems).filter((item) => item.valueCents !== 0 || item.investedCapitalCents !== 0);
+  if (!history.length) { card.append(element("p", "empty-copy", "Nessun investimento presente nelle fotografie disponibili.")); return card; }
+  const values = history.flatMap((item) => [item.valueCents, item.investedCapitalCents]); const min = Math.min(...values); const max = Math.max(...values); const pad = Math.max((max - min) * .1, 100); const low = min - pad; const span = max + pad - low; const x = (index) => history.length === 1 ? 160 : 20 + index * 300 / (history.length - 1); const y = (value) => 75 - (value - low) * 60 / span;
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 320 96"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Andamento di valore e capitale investito");
+  for (const [key, color] of [["valueCents", "#A78BDF"], ["investedCapitalCents", "#E3B66F"]]) { const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline"); line.setAttribute("points", history.map((item, index) => `${x(index)},${y(item[key])}`).join(" ")); line.setAttribute("fill", "none"); line.setAttribute("stroke", color); line.setAttribute("stroke-width", "3"); svg.append(line); }
+  card.append(svg, element("p", "metric-detail", state.amountsHidden ? "Importi nascosti" : "Viola: valore · Oro: capitale investito")); return card;
 }
 
 function movementAnalysisCard(state) {
