@@ -7,9 +7,9 @@ export class DatabaseError extends Error {
 export class CapitaleDatabase {
   #db;
 
-  static async open({ indexedDB = globalThis.indexedDB } = {}) {
+  static async open({ indexedDB = globalThis.indexedDB, databaseName = DB_NAME } = {}) {
     if (!indexedDB) throw new DatabaseError("IndexedDB non è disponibile in questo browser.");
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    const request = indexedDB.open(databaseName, DB_VERSION);
     request.onupgradeneeded = (event) => {
       if (event.oldVersion === 0) createSchema(request.result, request.transaction);
     };

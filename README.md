@@ -88,6 +88,10 @@ npm test
 
 I test iPhone/Safari, installazione PWA e offline su dispositivo reale restano verifiche manuali da eseguire prima della release, come indicato in `ROADMAP.md`.
 
+### Demo sintetica
+
+Per provare tutte le schermate senza inserire dati personali, apri `http://localhost:8080/demo.html` quando il server locale è avviato. La demo usa dati fittizi e un database IndexedDB separato da quello dell'app normale; i dati demo sono versionati e riusati anche dalla suite di test. Dettagli in `docs/demo-data.md`.
+
 ## Stato del progetto
 
 **Versione obiettivo:** 1.0.0

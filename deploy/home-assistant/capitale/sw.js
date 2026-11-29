@@ -1,6 +1,7 @@
-const CACHE_NAME = "capitale-shell-ha-v9";
+const CACHE_NAME = "capitale-shell-ha-v10";
 const APP_SHELL = [
   "./index.html",
+  "./demo.html",
   "./manifest.webmanifest",
   "./css/app.css",
   "./css/forms.css",
@@ -10,6 +11,8 @@ const APP_SHELL = [
   "./css/modal.css",
   "./css/chart.css",
   "./js/app.js",
+  "./js/demo-app.js",
+  "./js/demo/fixture.js",
   "./js/db/database.js",
   "./js/db/schema.js",
   "./js/domain/money.js",
