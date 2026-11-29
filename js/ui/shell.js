@@ -306,9 +306,9 @@ function analysisView(state, render) {
   const section = element("section", "settings-list");
   const allHistory = calculateWealthHistory(state.snapshots, state.snapshotItems); const history = filterWealthHistory(allHistory, state.wealthRange);
   section.append(element("h1", "page-title", "Analisi"), element("p", "subtitle", "Andamento basato sulle fotografie disponibili."));
-  if (!allHistory.length) { section.append(element("p", "empty-copy", "Nessuna fotografia patrimoniale disponibile.")); return section; }
+  if (!allHistory.length) { section.append(element("p", "empty-copy", "Nessuna fotografia patrimoniale disponibile."), movementAnalysisCard(state), expenseBreakdownAnalysisCard(state)); return section; }
   const range = selectField("Periodo patrimonio", "wealth-range", [["1m", "Ultimo mese"], ["3m", "Ultimi 3 mesi"], ["6m", "Ultimi 6 mesi"], ["1y", "Ultimo anno"], ["all", "Tutto lo storico"]]); range.input.value = state.wealthRange; range.input.addEventListener("change", () => { state.wealthRange = range.input.value; render(); }); section.append(range.wrapper);
-  if (!history.length) { section.append(element("p", "empty-copy", "Nessuna fotografia nel periodo selezionato.")); return section; }
+  if (!history.length) { section.append(element("p", "empty-copy", "Nessuna fotografia nel periodo selezionato."), movementAnalysisCard(state), expenseBreakdownAnalysisCard(state)); return section; }
 
   const card = element("section", "chart-card");
   card.append(element("h2", "setting-title", "Andamento patrimonio"));
@@ -340,7 +340,7 @@ function analysisView(state, render) {
     }
   }
   card.append(svg, element("p", "metric-detail", state.amountsHidden ? "Importi nascosti" : `Da ${formatEuro(history[0].totalCents)} a ${formatEuro(history.at(-1).totalCents)}`));
-  section.append(card, allocationAnalysisCard(state), investmentAnalysisCard(state), movementAnalysisCard(state)); return section;
+  section.append(card, allocationAnalysisCard(state), investmentAnalysisCard(state), movementAnalysisCard(state), expenseBreakdownAnalysisCard(state)); return section;
 }
 
 function allocationAnalysisCard(state) {
@@ -371,6 +371,15 @@ function movementAnalysisCard(state) {
   const max = Math.max(...history.flatMap((item) => [item.incomeCents, item.expenseCents]), 1); const group = 280 / history.length;
   for (const [index, item] of history.entries()) { const baseX = 50 + index * group; for (const [offset, value, className] of [[0, item.incomeCents, "income-bar"], [group * .38, item.expenseCents, "expense-bar"]]) { const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect"); const height = value * 115 / max; rect.setAttribute("x", baseX + offset); rect.setAttribute("y", 145 - height); rect.setAttribute("width", group * .28); rect.setAttribute("height", height); rect.setAttribute("rx", "3"); rect.setAttribute("class", className); svg.append(rect); } const label = document.createElementNS("http://www.w3.org/2000/svg", "text"); label.setAttribute("x", baseX + group * .33); label.setAttribute("y", "166"); label.setAttribute("text-anchor", "middle"); label.setAttribute("class", "chart-label"); label.textContent = shortMonth(item.month); svg.append(label); }
   card.append(svg, element("p", "metric-detail", state.amountsHidden ? "Importi nascosti" : "Verde: entrate · Rosso: uscite")); return card;
+}
+
+function expenseBreakdownAnalysisCard(state) {
+  const card = element("section", "chart-card"); const summary = calculateMonthlySummary(state.movements, state.selectedMonth); card.append(element("h2", "setting-title", "Suddivisione delle spese"), element("p", "metric-detail", formatMonth(state.selectedMonth)));
+  if (summary.expenseCents === 0) { card.append(element("p", "empty-copy", "Nessuna uscita registrata nel mese selezionato.")); return card; }
+  const types = [["fixed", "Fisse", "#7299EA"], ["variable", "Variabili", "#E3B66F"], ["extraordinary", "Straordinarie", "#A78BDF"]];
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 340 122"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", `Suddivisione delle uscite registrate in ${formatMonth(state.selectedMonth)}`);
+  types.forEach(([type, label, color], index) => { const value = summary.byExpenseType[type]; const y = 8 + index * 36; const text = document.createElementNS("http://www.w3.org/2000/svg", "text"); text.setAttribute("x", "0"); text.setAttribute("y", y + 11); text.setAttribute("class", "chart-label"); text.textContent = label; const bar = document.createElementNS("http://www.w3.org/2000/svg", "rect"); bar.setAttribute("x", "110"); bar.setAttribute("y", y); bar.setAttribute("width", String(value / summary.expenseCents * 175)); bar.setAttribute("height", "15"); bar.setAttribute("rx", "4"); bar.setAttribute("fill", color); const amount = document.createElementNS("http://www.w3.org/2000/svg", "text"); amount.setAttribute("x", "330"); amount.setAttribute("y", y + 11); amount.setAttribute("text-anchor", "end"); amount.setAttribute("class", "chart-label"); amount.textContent = state.amountsHidden ? "••••" : `${formatEuro(value)} · ${(value / summary.expenseCents * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%`; svg.append(text, bar, amount); });
+  card.append(svg); return card;
 }
 
 function shortChartDate(civilDate) { return `${civilDate.slice(8, 10)}/${civilDate.slice(5, 7)}/${civilDate.slice(2, 4)}`; }
