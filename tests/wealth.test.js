@@ -26,6 +26,18 @@ test("non espone una percentuale quando il capitale investito è nullo", () => {
   assert.equal(calculateInvestmentGain({ type: "cash", currentValueCents: 1000 }), null);
 });
 
+test("gestisce valori negativi senza trasformarli in una ripartizione positiva", () => {
+  const summary = calculateWealthSummary([
+    { type: "checking", status: "active", currentValueCents: -12500 },
+    { type: "cash", status: "active", currentValueCents: 5000 },
+    { type: "etf", status: "active", currentValueCents: 20000, investedCapitalCents: 0 }
+  ]);
+  assert.equal(summary.totalCents, 12500);
+  assert.equal(summary.liquidityCents, -7500);
+  assert.equal(summary.investmentValueCents, 20000);
+  assert.equal(summary.unrealizedGainPercent, null);
+});
+
 test("costruisce lo storico soltanto dalle fotografie realmente disponibili", () => {
   const history = calculateWealthHistory([{ id: "second", effectiveDate: "2026-11-02", createdAt: "2026-11-02T10:00:00Z" }, { id: "first", effectiveDate: "2026-11-01", createdAt: "2026-11-01T10:00:00Z" }], [{ snapshotId: "first", valueCents: 100 }, { snapshotId: "second", valueCents: 120 }, { snapshotId: "second", valueCents: 30 }]);
   assert.deepEqual(history.map((item) => [item.effectiveDate, item.totalCents]), [["2026-11-01", 100], ["2026-11-02", 150]]);

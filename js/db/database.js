@@ -176,9 +176,13 @@ function requestToPromise(request, message) {
 }
 
 function transactionDone(transaction) {
-  return new Promise((resolve, reject) => {
+  const completion = new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(new DatabaseError("La transazione locale è stata annullata.", transaction.error));
     transaction.onerror = () => reject(new DatabaseError("La transazione locale non è riuscita.", transaction.error));
   });
+  // La transazione può fallire prima che il chiamante raggiunga il relativo await.
+  // Manteniamo la rejection per il chiamante evitando segnalazioni globali premature.
+  completion.catch(() => {});
+  return completion;
 }

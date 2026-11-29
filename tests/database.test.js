@@ -45,6 +45,39 @@ test("sostituisce le righe della fotografia quando la stessa giornata viene aggi
   database.close();
 });
 
+test("conserva fotografie distinte della stessa data quando non viene richiesta una sostituzione", async () => {
+  const database = await CapitaleDatabase.open();
+  const first = { id: "same-day-first", effectiveDate: "2026-11-27", createdAt: "2026-11-27T08:00:00.000Z" };
+  const second = { id: "same-day-second", effectiveDate: "2026-11-27", createdAt: "2026-11-27T18:00:00.000Z" };
+  await database.saveWealthSnapshot({ positions: [], snapshot: first, snapshotItems: [{ id: "same-day-first-item", snapshotId: first.id, positionId: "same-day-position", type: "cash", name: "Mattina", valueCents: 100 }] });
+  await database.saveWealthSnapshot({ positions: [], snapshot: second, snapshotItems: [{ id: "same-day-second-item", snapshotId: second.id, positionId: "same-day-position", type: "cash", name: "Sera", valueCents: 200 }] });
+  assert.deepEqual((await database.getAll(STORE.snapshots)).filter((snapshot) => snapshot.id.startsWith("same-day-")).map((snapshot) => snapshot.id).sort(), [first.id, second.id]);
+  database.close();
+});
+
+test("una vendita parziale manuale aggiorna patrimonio e fotografia senza creare movimenti", async () => {
+  const database = await CapitaleDatabase.open();
+  const position = { id: "partial-sale", type: "etf", name: "ETF sintetico", status: "active", currentValueCents: 100000, investedCapitalCents: 80000 };
+  await database.saveWealthSnapshot({ positions: [position], snapshot: { id: "partial-sale-before", effectiveDate: "2026-11-26", createdAt: "2026-11-26T10:00:00.000Z" }, snapshotItems: [{ id: "partial-sale-before-item", snapshotId: "partial-sale-before", positionId: position.id, type: position.type, name: position.name, valueCents: 100000, investedCapitalCents: 80000 }] });
+  const afterSale = { ...position, currentValueCents: 60000, investedCapitalCents: 48000 };
+  await database.saveWealthSnapshot({ positions: [afterSale], snapshot: { id: "partial-sale-after", effectiveDate: "2026-11-27", createdAt: "2026-11-27T10:00:00.000Z" }, snapshotItems: [{ id: "partial-sale-after-item", snapshotId: "partial-sale-after", positionId: position.id, type: position.type, name: position.name, valueCents: 60000, investedCapitalCents: 48000 }] });
+  assert.deepEqual(await database.get(STORE.positions, position.id), afterSale);
+  assert.equal((await database.getAll(STORE.movements)).filter((movement) => movement.id.startsWith("partial-sale")).length, 0);
+  database.close();
+});
+
+test("un errore nella fotografia annulla tutte le scritture patrimoniali", async () => {
+  const database = await CapitaleDatabase.open();
+  await assert.rejects(database.saveWealthSnapshot({
+    positions: [{ id: "rollback-position", type: "cash", name: "Non persistente", status: "active", currentValueCents: 100 }],
+    snapshot: { id: "rollback-snapshot", effectiveDate: "2026-11-27", createdAt: "2026-11-27T10:00:00.000Z" },
+    snapshotItems: [{ snapshotId: "rollback-snapshot", positionId: "rollback-position", type: "cash", name: "Riga non valida", valueCents: 100 }]
+  }));
+  assert.equal(await database.get(STORE.positions, "rollback-position"), undefined);
+  assert.equal(await database.get(STORE.snapshots, "rollback-snapshot"), undefined);
+  database.close();
+});
+
 test("aggiornamento massivo salva tutti i valori in una sola fotografia giornaliera", async () => {
   const database = await CapitaleDatabase.open();
   const first = { id: "bulk-first", type: "checking", name: "Conto", status: "active", currentValueCents: 1000 };

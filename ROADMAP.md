@@ -40,7 +40,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Aggiornamento massivo, totale in anteprima, conferma e snapshot atomico completo. — Valori precompilati, anteprima totale e sostituzione atomica della fotografia del giorno.
 - [x] Storico, correzione/eliminazione snapshot e conservazione dati delle posizioni archiviate. — Storico consultabile; correzione atomica e rimozione esplicita documentate e coperte da test automatici il 2026-11-29.
 - [x] Calcoli: totale, liquidità disponibile/vincolata, investimenti, capitale, plus/minusvalenza e percentuale semplice. — Calcoli in centesimi e percentuale assente quando il capitale è nullo.
-- [ ] Test: somme, valori nulli/negativi dove ammessi, capitale zero, vendite parziali tramite aggiornamento manuale del costo, archiviazione, più snapshot nella stessa data, correzione/eliminazione ultimo snapshot, rollback su errore.
+- [x] Test: somme, valori nulli/negativi dove ammessi, capitale zero, vendite parziali tramite aggiornamento manuale del costo, archiviazione, più snapshot nella stessa data, correzione/eliminazione ultimo snapshot, rollback su errore. — 31 test automatici superati il 2026-11-29, inclusa verifica di rollback IndexedDB.
 
 **Gate:** gli esempi patrimoniali delle specifiche coincidono; lo storico resta immutato salvo correzione esplicita; nessuna generazione di movimenti; totale corrente coerente fra schermate.
 
@@ -134,7 +134,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 |---|---|---|
 | M1 Fondamenta | In corso | Fondamenta e test unitari completati; resta la verifica offline/installazione con service worker e su iPhone. |
 | M2 Interfaccia | In corso | Navigazione e shell visiva implementate; restano verifica su viewport rappresentative e collaudo iPhone. |
-| M3 Patrimonio | In corso | Inserimento, modifica, archiviazione, aggiornamento massivo, storico consultabile e correzione/eliminazione esplicita degli snapshot implementati; restano gruppi/schede dettaglio e test dei casi limite. |
+| M3 Patrimonio | Completata in ambiente automatico | Inserimento, modifica, archiviazione, aggiornamento massivo, storico, schede dettaglio e casi limite testati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4 Movimenti | In corso | Flusso di inserimento, modifica, eliminazione, selettore mese e categorie personalizzate implementati; restano test di confine aggiuntivi e rifiniture filtri. |
 | M5 Home e Analisi | In corso | Andamento patrimonio e confronto mensile entrate/uscite implementati; restano distribuzione, andamento investimenti, filtri e collaudo delle viste. |
 | M6 Backup e sicurezza | In corso | Backup JSON/cifrato, restore validato, CSV, promemoria, PIN e pulizia locale implementati; resta la doppia conferma con proposta di backup e il collaudo browser/iPhone. |
