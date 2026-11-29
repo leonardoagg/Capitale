@@ -8,7 +8,9 @@ Questa cartella contiene la copia statica pronta da servire tramite Home Assista
 2. Copia **l'intera cartella** `capitale` in `/config/www/`, ottenendo `/config/www/capitale/index.html`.
 3. Apri sempre il medesimo URL HTTPS, anche nella rete di casa:
 
-   `https://<tuo-nome>.duckdns.org/local/capitale/`
+   `https://TUO-DOMINIO-DUCKDNS/local/capitale/index.html`
+
+   La demo sintetica separata è disponibile in `https://TUO-DOMINIO-DUCKDNS/local/capitale/demo.html` e non usa il database dell'app normale.
 
 4. In Safari su iPhone usa Condividi → **Aggiungi a schermata Home**.
 
@@ -19,3 +21,7 @@ I file sotto `/local/` non sono protetti dal login di Home Assistant: questa car
 Quando viene preparata una nuova copia, sostituisci tutti i file di `/config/www/capitale/` con quelli di questa cartella. Apri poi Capitale una volta online per aggiornare la cache della PWA.
 
 I dati restano nell'IndexedDB dell'iPhone e sono legati all'URL DuckDNS: non alternare l'URL DuckDNS con un IP locale o `homeassistant.local`.
+
+## Collaudo dopo la copia
+
+Apri una volta l'URL online, attendi il caricamento completo, quindi riapri l'app in modalità aereo. Inserisci solo dati sintetici per provare persistenza, backup e ripristino; non usare la demo come sostituto del backup personale.

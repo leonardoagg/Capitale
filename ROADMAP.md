@@ -15,7 +15,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Implementare funzioni condivise per denaro in centesimi, date civili, validazione e formattazione italiana.
 - [x] Predisporre categorie iniziali senza dati finanziari dimostrativi.
 - [x] Testare apertura DB, CRUD di base, reload, migrazione, dati invalidi e calcoli monetari. — `npm test`: 5 test superati il 2026-11-27; migrazione verificata dal database vuoto a schema 1.
-- [ ] Verificare installabilità tecnica, caricamento da sottopercorso e prima apertura offline dopo cache completata in ambiente di test.
+- [ ] Verificare installabilità tecnica, caricamento da sottopercorso e prima apertura offline dopo cache completata in ambiente di test. — Sottopercorso statico Home Assistant verificato in browser desktop il 2026-11-29; installazione e offline restano da collaudare su iPhone.
 
 **Gate:** app vuota utilizzabile, database persistente in ambiente di test, test fondamentali superati, nessuna dipendenza runtime da rete. Collaudo iPhone finale in M7.
 
