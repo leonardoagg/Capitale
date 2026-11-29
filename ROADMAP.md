@@ -89,8 +89,8 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 
 **Obiettivo:** dimostrare la correttezza e la reale utilizzabilità della PWA. Eseguire i test su dati sintetici, mai sul database personale dell'utente.
 
-- [ ] Eseguire suite unit/integration e controlli end-to-end disponibili; registrare comandi, ambiente e risultati.
-- [ ] Ripetere i test finanziari riportati in `SPECIFICATIONS.md` e verificare indipendenza dei due sistemi.
+- [x] Eseguire suite unit/integration e controlli end-to-end disponibili; registrare comandi, ambiente e risultati. — `node --test`: 41 test automatici superati il 2026-11-29; smoke test desktop della demo eseguito.
+- [x] Ripetere i test finanziari riportati in `SPECIFICATIONS.md` e verificare indipendenza dei due sistemi. — Test di accettazione sintetico superato il 2026-11-29.
 - [ ] Verificare richieste di rete: nessun invio di dati finanziari, nessun asset runtime da terzi.
 - [ ] Verificare aggiornamento di una versione dell'app con dati esistenti e migrazione DB non distruttiva.
 - [ ] Verificare stati di storage non disponibile, errore quota, caching fallito, restore fallito e file annullato.
