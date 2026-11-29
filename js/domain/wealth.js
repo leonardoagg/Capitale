@@ -3,6 +3,8 @@ import { sumCents } from "./money.js";
 const INVESTMENT_TYPES = new Set(["etf", "bond"]);
 const LIQUIDITY_TYPES = new Set(["checking", "deposit", "cash"]);
 
+export const WEALTH_TYPE_LABELS = Object.freeze({ checking: "Conti correnti", deposit: "Conti deposito", cash: "Contanti", etf: "ETF", bond: "Obbligazioni" });
+
 export function calculateWealthSummary(positions) {
   const active = positions.filter((position) => position.status !== "archived");
   const totalCents = sumCents(active.map((position) => position.currentValueCents));
@@ -54,4 +56,25 @@ export function calculateWealthVariation(history) {
     differenceCents,
     percent: reference.totalCents > 0 ? (differenceCents / reference.totalCents) * 100 : null
   };
+}
+
+export function calculateWealthAllocation(positions) {
+  const totals = new Map();
+  for (const position of positions.filter((item) => item.status !== "archived")) totals.set(position.type, (totals.get(position.type) ?? 0) + position.currentValueCents);
+  const values = [...totals.entries()].map(([type, valueCents]) => ({ type, valueCents }));
+  const totalCents = sumCents(values.map((item) => item.valueCents));
+  if (totalCents <= 0 || values.some((item) => item.valueCents < 0)) return null;
+  return values.map((item) => ({ ...item, percent: item.valueCents / totalCents * 100 }));
+}
+
+export function calculateInvestmentHistory(snapshots, snapshotItems) {
+  const latestByDate = new Map();
+  for (const snapshot of snapshots) {
+    const current = latestByDate.get(snapshot.effectiveDate);
+    if (!current || `${snapshot.createdAt}${snapshot.id}` > `${current.createdAt}${current.id}`) latestByDate.set(snapshot.effectiveDate, snapshot);
+  }
+  return [...latestByDate.values()].sort((left, right) => left.effectiveDate.localeCompare(right.effectiveDate)).map((snapshot) => {
+    const investments = snapshotItems.filter((item) => item.snapshotId === snapshot.id && INVESTMENT_TYPES.has(item.type));
+    return { effectiveDate: snapshot.effectiveDate, valueCents: sumCents(investments.map((item) => item.valueCents)), investedCapitalCents: sumCents(investments.map((item) => item.investedCapitalCents ?? 0)) };
+  });
 }
