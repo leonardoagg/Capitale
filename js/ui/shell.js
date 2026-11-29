@@ -14,7 +14,7 @@ const NAV_ITEMS = [["home", "⌂", "Home"], ["wealth", "◫", "Patrimonio"], ["m
 
 export function renderShell(root, { database }) {
   if (!database) return renderFatalError(root, new Error("Non è possibile inizializzare l’archivio locale su questo dispositivo."));
-  const state = { current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, backupPanel: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", database };
+  const state = { current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, backupPanel: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", database };
   const render = () => root.replaceChildren(createApp(state, render));
   state.refreshPositions = async () => { [state.positions, state.snapshots, state.snapshotItems, state.movements, state.categories, state.settings] = await Promise.all([database.getAll(STORE.positions), database.getAll(STORE.snapshots), database.getAll(STORE.snapshotItems), database.getAll(STORE.movements), database.getAll(STORE.categories), database.getAll(STORE.settings)]); render(); };
   state.initialize = async () => { state.pinRecord = await database.get(STORE.security, "pin"); state.locked = Boolean(state.pinRecord); state.ready = true; await state.refreshPositions(); };
@@ -73,6 +73,8 @@ function homeView(state, render) {
   const wealth = element("section", "hero-card");
   wealth.append(element("p", "card-label", "Patrimonio totale"), element("strong", "hero-value", hidden(state, latestSnapshot ? formatEuro(summary.totalCents) : "Non ancora rilevato")), element("p", "hint", latestSnapshot ? `Ultima fotografia: ${formatCivilDate(latestSnapshot.effectiveDate)}` : "Aggiungi una posizione per iniziare a tracciare il patrimonio."));
   if (variation) wealth.append(element("p", "metric-detail", `${variation.differenceCents >= 0 ? "+" : "−"}${hidden(state, formatEuro(Math.abs(variation.differenceCents)))} dalla fotografia del ${formatCivilDate(variation.referenceDate)}${variation.percent == null ? " · percentuale non disponibile" : ` · ${variation.percent >= 0 ? "+" : ""}${variation.percent.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`}`));
+  const history = calculateWealthHistory(state.snapshots, state.snapshotItems);
+  if (history.length) wealth.append(homeWealthChart(state, render, filterWealthHistory(history, state.homeWealthRange)));
   const quick = element("div", "two-column");
   quick.append(metricCard("Liquidità", hidden(state, formatEuro(summary.liquidityCents)), summary.lockedDepositCents ? `Vincolata: ${hidden(state, formatEuro(summary.lockedDepositCents))}` : ""), metricCard("Investimenti", hidden(state, formatEuro(summary.investmentValueCents)), summary.investedCapitalCents ? `Capitale: ${hidden(state, formatEuro(summary.investedCapitalCents))}` : ""));
   const month = element("section", "section-card");
@@ -86,6 +88,22 @@ function homeView(state, render) {
   if (!backup || Date.now() - Date.parse(backup) >= 30 * 24 * 60 * 60 * 1000) fragment.append(element("p", "backup-warning", backup ? "È consigliato creare un nuovo backup." : "Nessun backup esportato: proteggi i tuoi dati con un backup."));
   fragment.append(intro, wealth, quick, month, newMovement);
   return fragment;
+}
+
+function homeWealthChart(state, render, history) {
+  const chart = element("section", "home-history-chart");
+  const range = selectField("Storico patrimonio", "home-wealth-range", [["1m", "1 mese"], ["3m", "3 mesi"], ["6m", "6 mesi"], ["1y", "1 anno"], ["all", "Tutto"]]);
+  range.input.value = state.homeWealthRange;
+  range.input.addEventListener("change", () => { state.homeWealthRange = range.input.value; render(); });
+  chart.append(range.wrapper);
+  if (!history.length) { chart.append(element("p", "metric-detail", "Nessuna fotografia nel periodo selezionato.")); return chart; }
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 320 92"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", `Andamento del patrimonio dal ${formatCivilDate(history[0].effectiveDate)} al ${formatCivilDate(history.at(-1).effectiveDate)}`);
+  const values = history.map((item) => item.totalCents); const min = Math.min(...values); const max = Math.max(...values); const pad = Math.max((max - min) * .12, 100); const low = min - pad; const span = max + pad - low;
+  const x = (index) => history.length === 1 ? 160 : 10 + index * 300 / (history.length - 1); const y = (value) => 72 - (value - low) * 54 / span;
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline"); line.setAttribute("points", history.map((point, index) => `${x(index)},${y(point.totalCents)}`).join(" ")); line.setAttribute("fill", "none"); line.setAttribute("stroke", "#69D6A5"); line.setAttribute("stroke-width", "3"); svg.append(line);
+  for (const [index, point] of history.entries()) { const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle"); dot.setAttribute("cx", x(index)); dot.setAttribute("cy", y(point.totalCents)); dot.setAttribute("r", "3"); dot.setAttribute("class", "chart-dot"); svg.append(dot); }
+  chart.append(svg, element("p", "metric-detail", state.amountsHidden ? "Importi nascosti" : `${formatCivilDate(history[0].effectiveDate)} — ${formatCivilDate(history.at(-1).effectiveDate)}`));
+  return chart;
 }
 
 function wealthView(state, render) {
@@ -289,7 +307,7 @@ function analysisView(state, render) {
   const allHistory = calculateWealthHistory(state.snapshots, state.snapshotItems); const history = filterWealthHistory(allHistory, state.wealthRange);
   section.append(element("h1", "page-title", "Analisi"), element("p", "subtitle", "Andamento basato sulle fotografie disponibili."));
   if (!allHistory.length) { section.append(element("p", "empty-copy", "Nessuna fotografia patrimoniale disponibile.")); return section; }
-  const range = selectField("Periodo patrimonio", "wealth-range", [["1m", "Ultimo mese"], ["3m", "Ultimi 3 mesi"], ["1y", "Ultimo anno"], ["3y", "Ultimi 3 anni"], ["5y", "Ultimi 5 anni"], ["all", "Tutto lo storico"]]); range.input.value = state.wealthRange; range.input.addEventListener("change", () => { state.wealthRange = range.input.value; render(); }); section.append(range.wrapper);
+  const range = selectField("Periodo patrimonio", "wealth-range", [["1m", "Ultimo mese"], ["3m", "Ultimi 3 mesi"], ["6m", "Ultimi 6 mesi"], ["1y", "Ultimo anno"], ["all", "Tutto lo storico"]]); range.input.value = state.wealthRange; range.input.addEventListener("change", () => { state.wealthRange = range.input.value; render(); }); section.append(range.wrapper);
   if (!history.length) { section.append(element("p", "empty-copy", "Nessuna fotografia nel periodo selezionato.")); return section; }
 
   const card = element("section", "chart-card");
@@ -340,7 +358,7 @@ function shortMonth(month) { return new Intl.DateTimeFormat("it-IT", { month: "s
 
 function filterWealthHistory(history, range) {
   if (range === "all" || !history.length) return history;
-  const units = { "1m": 1, "3m": 3, "1y": 12, "3y": 36, "5y": 60 }; const end = new Date(`${history.at(-1).effectiveDate}T12:00:00Z`); end.setUTCMonth(end.getUTCMonth() - units[range]); const threshold = end.toISOString().slice(0, 10);
+  const units = { "1m": 1, "3m": 3, "6m": 6, "1y": 12 }; const end = new Date(`${history.at(-1).effectiveDate}T12:00:00Z`); end.setUTCMonth(end.getUTCMonth() - units[range]); const threshold = end.toISOString().slice(0, 10);
   return history.filter((point) => point.effectiveDate >= threshold);
 }
 
