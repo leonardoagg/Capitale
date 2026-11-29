@@ -36,7 +36,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 **Obiettivo:** aggiornare più posizioni in pochi passaggi, mantenere lo storico e calcolare correttamente valori e plus/minusvalenze.
 
 - [x] Creazione/modifica/archiviazione di conti correnti, conti deposito, ETF, obbligazioni e contanti. — Inserimento, modifica inline, archiviazione e cancellazione; l'archivio non contribuisce ai totali correnti.
-- [ ] Gruppi espandibili e schede singoli strumenti; campi specifici e facoltativi.
+- [x] Gruppi e schede singoli strumenti; campi specifici e facoltativi. — Posizioni raggruppate per tipo, scheda dettaglio e campi informativi validati il 2026-11-29.
 - [x] Aggiornamento massivo, totale in anteprima, conferma e snapshot atomico completo. — Valori precompilati, anteprima totale e sostituzione atomica della fotografia del giorno.
 - [x] Storico, correzione/eliminazione snapshot e conservazione dati delle posizioni archiviate. — Storico consultabile; correzione atomica e rimozione esplicita documentate e coperte da test automatici il 2026-11-29.
 - [x] Calcoli: totale, liquidità disponibile/vincolata, investimenti, capitale, plus/minusvalenza e percentuale semplice. — Calcoli in centesimi e percentuale assente quando il capitale è nullo.

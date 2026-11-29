@@ -26,4 +26,8 @@ export function assertPosition(position) {
   if (["etf", "bond"].includes(position.type) && !isSafeCents(position.investedCapitalCents ?? 0)) {
     throw new TypeError("Capitale investito non valido");
   }
+  for (const key of ["institution", "isin", "interestRate", "coupon"]) {
+    if (position[key] != null && (typeof position[key] !== "string" || position[key].trim().length > 120)) throw new TypeError(`Campo ${key} non valido`);
+  }
+  if (position.maturityDate != null && position.maturityDate !== "" && !isCivilDate(position.maturityDate)) throw new TypeError("Scadenza non valida");
 }

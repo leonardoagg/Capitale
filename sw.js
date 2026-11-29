@@ -1,4 +1,4 @@
-const CACHE_NAME = "capitale-shell-v36";
+const CACHE_NAME = "capitale-shell-v37";
 const APP_SHELL = [
   "./",
   "./index.html",

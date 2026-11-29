@@ -14,7 +14,7 @@ const NAV_ITEMS = [["home", "⌂", "Home"], ["wealth", "◫", "Patrimonio"], ["m
 
 export function renderShell(root, { database }) {
   if (!database) return renderFatalError(root, new Error("Non è possibile inizializzare l’archivio locale su questo dispositivo."));
-  const state = { current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], categories: [], editingPositionId: null, editingMovementId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, backupPanel: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", database };
+  const state = { current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, backupPanel: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", database };
   const render = () => root.replaceChildren(createApp(state, render));
   state.refreshPositions = async () => { [state.positions, state.snapshots, state.snapshotItems, state.movements, state.categories, state.settings] = await Promise.all([database.getAll(STORE.positions), database.getAll(STORE.snapshots), database.getAll(STORE.snapshotItems), database.getAll(STORE.movements), database.getAll(STORE.categories), database.getAll(STORE.settings)]); render(); };
   state.initialize = async () => { state.pinRecord = await database.get(STORE.security, "pin"); state.locked = Boolean(state.pinRecord); state.ready = true; await state.refreshPositions(); };
@@ -96,7 +96,7 @@ function wealthView(state, render) {
   const history = button("Storico", "Apri storico patrimoniale", "secondary-button"); history.addEventListener("click", () => { state.historyPanel = true; render(); });
   const add = button("Aggiungi posizione", "Aggiungi posizione", "primary-button"); add.addEventListener("click", () => { state.addingPosition = true; render(); });
   const actions = element("div", "form-actions"); actions.append(update, history, add);
-  fragment.append(card, actions, positionList(state, render)); if (state.addingPosition) fragment.append(modal("Aggiungi posizione", positionForm(state, render, null), () => { state.addingPosition = false; render(); })); if (state.bulkWealthUpdate) fragment.append(modal("Aggiorna patrimonio", bulkWealthForm(state, render), () => { state.bulkWealthUpdate = false; render(); })); if (state.historyPanel) fragment.append(modal("Storico patrimonio", wealthHistoryPanel(state, render), () => { state.historyPanel = false; state.editingSnapshotId = null; render(); }));
+  fragment.append(card, actions, positionList(state, render)); if (state.addingPosition) fragment.append(modal("Aggiungi posizione", positionForm(state, render, null), () => { state.addingPosition = false; render(); })); if (state.bulkWealthUpdate) fragment.append(modal("Aggiorna patrimonio", bulkWealthForm(state, render), () => { state.bulkWealthUpdate = false; render(); })); if (state.historyPanel) fragment.append(modal("Storico patrimonio", wealthHistoryPanel(state, render), () => { state.historyPanel = false; state.editingSnapshotId = null; render(); })); if (state.viewingPositionId) { const position = state.positions.find((item) => item.id === state.viewingPositionId); if (position) fragment.append(modal(position.name, positionDetailPanel(state, render, position), () => { state.viewingPositionId = null; render(); })); }
   return fragment;
 }
 
@@ -157,15 +157,27 @@ function positionList(state, render) {
   const list = element("section", "position-list");
   const active = state.positions.filter((position) => position.status !== "archived");
   if (!active.length) { list.append(element("p", "empty-copy", "Nessuna posizione registrata.")); return list; }
-  for (const position of active) {
+  for (const type of ["checking", "deposit", "cash", "etf", "bond"]) {
+    const positions = active.filter((position) => position.type === type);
+    if (!positions.length) continue;
+    list.append(element("h2", "setting-title", positionTypeLabel(type)));
+    for (const position of positions) {
     const row = element("article", "position-row"); const copy = element("div");
     copy.append(element("strong", "position-name", position.name), element("p", "metric-detail", positionTypeLabel(position.type)));
-    const actions = element("div", "position-actions"); const edit = button("Modifica", `Modifica ${position.name}`, "text-button");
-    edit.addEventListener("click", () => { state.editingPositionId = position.id; render(); });
-    actions.append(element("strong", "position-value", hidden(state, formatEuro(position.currentValueCents))), edit); row.append(copy, actions); list.append(row);
+    const actions = element("div", "position-actions"); const detail = button("Dettagli", `Dettagli ${position.name}`, "text-button");
+    detail.addEventListener("click", () => { state.viewingPositionId = position.id; render(); });
+    actions.append(element("strong", "position-value", hidden(state, formatEuro(position.currentValueCents))), detail); row.append(copy, actions); list.append(row);
     if (state.editingPositionId === position.id) list.append(positionForm(state, render, position));
+    }
   }
   return list;
+}
+
+function positionDetailPanel(state, render, position) {
+  const panel = element("section", "backup-panel");
+  const values = [["Tipo", positionTypeLabel(position.type)], ["Valore attuale", hidden(state, formatEuro(position.currentValueCents))], ["Banca / broker", position.institution], ["ISIN", position.isin], ["Deposito", position.type === "deposit" ? position.depositType === "locked" ? "Vincolato" : "Libero" : null], ["Tasso informativo", position.interestRate], ["Capitale investito", ["etf", "bond"].includes(position.type) ? hidden(state, formatEuro(position.investedCapitalCents ?? 0)) : null], ["Cedola", position.coupon], ["Scadenza", position.maturityDate ? formatCivilDate(position.maturityDate) : null], ["Ultima rilevazione", position.valuedOn ? formatCivilDate(position.valuedOn) : null]];
+  for (const [label, value] of values) if (value != null && value !== "") panel.append(element("p", "metric-detail", `${label}: ${value}`));
+  const edit = button("Modifica posizione", `Modifica ${position.name}`, "primary-button"); edit.addEventListener("click", () => { state.viewingPositionId = null; state.editingPositionId = position.id; render(); }); panel.append(edit); return panel;
 }
 
 function positionForm(state, render, editing = null) {
@@ -173,18 +185,23 @@ function positionForm(state, render, editing = null) {
   form.append(element("h2", "setting-title", editing ? "Modifica posizione" : "Aggiungi posizione"));
   const type = selectField("Tipo", "type", [["checking", "Conto corrente"], ["deposit", "Conto deposito"], ["etf", "ETF"], ["bond", "Obbligazione"], ["cash", "Contanti"]]);
   const name = inputField("Nome", "name", "text", "es. Conto principale");
+  const institution = inputField("Banca / broker (facoltativo)", "institution", "text", "es. Banca locale"); institution.input.required = false;
+  const isin = inputField("ISIN (facoltativo)", "isin", "text", "es. IE00..."); isin.input.required = false;
   const value = inputField("Valore attuale (€)", "value", "text", "0,00"); value.input.inputMode = "decimal";
   const capital = inputField("Capitale investito (€)", "capital", "text", "Solo ETF e obbligazioni"); capital.input.inputMode = "decimal";
   const deposit = selectField("Deposito", "depositType", [["free", "Libero"], ["locked", "Vincolato"]]);
+  const interestRate = inputField("Tasso informativo (facoltativo)", "interestRate", "text", "es. 3,20%"); interestRate.input.required = false;
+  const coupon = inputField("Cedola informativa (facoltativa)", "coupon", "text", "es. 3,50%"); coupon.input.required = false;
+  const maturity = inputField("Scadenza (facoltativa)", "maturityDate", "date", ""); maturity.input.required = false;
   const error = element("p", "form-error"); error.setAttribute("role", "alert");
   const submit = button(editing ? "Salva modifiche" : "Aggiungi", editing ? "Salva modifiche" : "Aggiungi posizione", "primary-button");
   submit.type = "submit";
   const formActions = element("div", "form-actions");
   if (editing) { const cancel = button("Annulla", "Annulla modifica", "secondary-button"); cancel.addEventListener("click", () => { state.editingPositionId = null; render(); }); const archive = button("Archivia posizione", "Archivia posizione", "secondary-button"); archive.addEventListener("click", async () => { if (!window.confirm("Archiviare questa posizione? Non conterà più nel patrimonio attuale, ma resterà nello storico.")) return; const now = new Date().toISOString(); const effectiveDate = todayCivilDate(); const archived = { ...editing, status: "archived", archivedAt: now, updatedAt: now }; const remaining = state.positions.filter((item) => item.status !== "archived" && item.id !== editing.id); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId(); await state.database.saveWealthSnapshot({ positions: [archived], replaceSnapshotId: existingSnapshot?.id ?? null, snapshot: { id: snapshotId, effectiveDate, createdAt: existingSnapshot?.createdAt ?? now, updatedAt: now }, snapshotItems: snapshotItemsFor(snapshotId, remaining) }); state.editingPositionId = null; await state.refreshPositions(); }); const remove = button("Cancella conto", "Cancella conto", "delete-button"); remove.addEventListener("click", async () => { if (!window.confirm("Sicuro di voler cancellare?")) return; const now = new Date().toISOString(); const effectiveDate = todayCivilDate(); const remaining = state.positions.filter((item) => item.status !== "archived" && item.id !== editing.id); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId(); await state.database.deleteWealthPosition({ positionId: editing.id, replaceSnapshotId: existingSnapshot?.id ?? null, snapshot: { id: snapshotId, effectiveDate, createdAt: existingSnapshot?.createdAt ?? now, updatedAt: now }, snapshotItems: snapshotItemsFor(snapshotId, remaining) }); state.editingPositionId = null; await state.refreshPositions(); }); formActions.append(archive, remove, cancel); }
-  formActions.append(submit); form.append(type.wrapper, name.wrapper, value.wrapper, capital.wrapper, deposit.wrapper, error, formActions);
-  const updateFields = () => { const investing = ["etf", "bond"].includes(type.input.value); capital.wrapper.hidden = !investing; capital.input.required = investing; deposit.wrapper.hidden = type.input.value !== "deposit"; };
+  formActions.append(submit); form.append(type.wrapper, name.wrapper, institution.wrapper, isin.wrapper, value.wrapper, capital.wrapper, deposit.wrapper, interestRate.wrapper, coupon.wrapper, maturity.wrapper, error, formActions);
+  const updateFields = () => { const investing = ["etf", "bond"].includes(type.input.value); const isDeposit = type.input.value === "deposit"; const isBond = type.input.value === "bond"; capital.wrapper.hidden = !investing; capital.input.required = investing; deposit.wrapper.hidden = !isDeposit; interestRate.wrapper.hidden = !isDeposit; isin.wrapper.hidden = !investing; coupon.wrapper.hidden = !isBond; maturity.wrapper.hidden = !(isDeposit || isBond); };
   type.input.addEventListener("change", updateFields);
-  if (editing) { type.input.value = editing.type; name.input.value = editing.name; value.input.value = String(editing.currentValueCents / 100).replace(".", ","); capital.input.value = editing.investedCapitalCents == null ? "" : String(editing.investedCapitalCents / 100).replace(".", ","); deposit.input.value = editing.depositType ?? "free"; }
+  if (editing) { type.input.value = editing.type; name.input.value = editing.name; institution.input.value = editing.institution ?? ""; isin.input.value = editing.isin ?? ""; value.input.value = String(editing.currentValueCents / 100).replace(".", ","); capital.input.value = editing.investedCapitalCents == null ? "" : String(editing.investedCapitalCents / 100).replace(".", ","); deposit.input.value = editing.depositType ?? "free"; interestRate.input.value = editing.interestRate ?? ""; coupon.input.value = editing.coupon ?? ""; maturity.input.value = editing.maturityDate ?? ""; }
   updateFields();
   form.addEventListener("submit", async (event) => {
     event.preventDefault(); error.textContent = ""; submit.disabled = true;
@@ -194,8 +211,10 @@ function positionForm(state, render, editing = null) {
       const investedCapitalCents = investing ? parseEuroToCents(capital.input.value) : undefined;
       const now = new Date().toISOString();
       const position = { id: editing?.id ?? createId(), type: type.input.value, name: name.input.value.trim(), status: "active", currentValueCents, createdAt: editing?.createdAt ?? now, updatedAt: now, valuedOn: todayCivilDate() };
-      if (type.input.value === "deposit") position.depositType = deposit.input.value;
-      if (investing) position.investedCapitalCents = investedCapitalCents;
+      if (institution.input.value.trim()) position.institution = institution.input.value.trim();
+      if (type.input.value === "deposit") { position.depositType = deposit.input.value; if (interestRate.input.value.trim()) position.interestRate = interestRate.input.value.trim(); if (maturity.input.value) position.maturityDate = maturity.input.value; }
+      if (investing) { position.investedCapitalCents = investedCapitalCents; if (isin.input.value.trim()) position.isin = isin.input.value.trim(); }
+      if (type.input.value === "bond") { if (coupon.input.value.trim()) position.coupon = coupon.input.value.trim(); if (maturity.input.value) position.maturityDate = maturity.input.value; }
       assertPosition(position);
       const allActive = [...state.positions.filter((item) => item.status !== "archived" && item.id !== position.id), position];
       const effectiveDate = todayCivilDate(); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId();

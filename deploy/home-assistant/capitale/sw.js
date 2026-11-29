@@ -1,4 +1,4 @@
-const CACHE_NAME = "capitale-shell-ha-v2";
+const CACHE_NAME = "capitale-shell-ha-v3";
 const APP_SHELL = [
   "./index.html",
   "./manifest.webmanifest",

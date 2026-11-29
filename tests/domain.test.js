@@ -25,3 +25,8 @@ test("rifiuta movimenti e posizioni non validi", () => {
   assert.throws(() => assertMovement({ kind: "income", amountCents: 100, date: "2026-01-01", categoryId: "x", expenseType: "fixed" }));
   assert.throws(() => assertPosition({ type: "etf", name: "ETF", currentValueCents: 100, investedCapitalCents: -1 }));
 });
+
+test("accetta i campi informativi di una obbligazione e rifiuta una scadenza non valida", () => {
+  assert.doesNotThrow(() => assertPosition({ type: "bond", name: "Obbligazione sintetica", status: "active", currentValueCents: 1000, investedCapitalCents: 900, institution: "Broker", isin: "IT0000000000", coupon: "3,00%", maturityDate: "2030-12-31" }));
+  assert.throws(() => assertPosition({ type: "deposit", name: "Deposito", status: "active", currentValueCents: 1000, maturityDate: "2030-02-30" }), /Scadenza/);
+});
