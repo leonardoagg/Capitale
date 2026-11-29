@@ -52,7 +52,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Elenco con filtri, modifica ed eliminazione; prevenzione doppio invio. — Consultazione per mese, modifica inline, conferma prima della cancellazione e pulsante disabilitato durante il salvataggio.
 - [x] Categorie personalizzabili, archiviazione senza perdere lo storico.
 - [x] Selettore mese, totali registrati, bilancio, ripartizione fisse/variabili/straordinarie.
-- [ ] Test: confini mese/anno, date locali, modifica importo/data, eliminazione, categorie archiviate, mesi vuoti, importi non validi e indipendenza dal patrimonio.
+- [x] Test: confini mese/anno, date locali, modifica importo/data, eliminazione, categorie archiviate, mesi vuoti, importi non validi e indipendenza dal patrimonio. — 34 test automatici superati il 2026-11-29.
 
 **Gate:** gli esempi di movimenti delle specifiche coincidono; una spesa non cambia alcun saldo patrimoniale; nessun automatismo o budget.
 
@@ -135,7 +135,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 | M1 Fondamenta | In corso | Fondamenta e test unitari completati; resta la verifica offline/installazione con service worker e su iPhone. |
 | M2 Interfaccia | In corso | Navigazione e shell visiva implementate; restano verifica su viewport rappresentative e collaudo iPhone. |
 | M3 Patrimonio | Completata in ambiente automatico | Inserimento, modifica, archiviazione, aggiornamento massivo, storico, schede dettaglio e casi limite testati. Restano i collaudi browser/iPhone trasversali di M7. |
-| M4 Movimenti | In corso | Flusso di inserimento, modifica, eliminazione, selettore mese e categorie personalizzate implementati; restano test di confine aggiuntivi e rifiniture filtri. |
+| M4 Movimenti | Completata in ambiente automatico | Inserimento, modifica, eliminazione, selettore mese, categorie personalizzate e test di confine completati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M5 Home e Analisi | In corso | Andamento patrimonio e confronto mensile entrate/uscite implementati; restano distribuzione, andamento investimenti, filtri e collaudo delle viste. |
 | M6 Backup e sicurezza | In corso | Backup JSON/cifrato, restore validato, CSV, promemoria, PIN e pulizia locale implementati; resta la doppia conferma con proposta di backup e il collaudo browser/iPhone. |
 | M7 Collaudo | Da iniziare | |

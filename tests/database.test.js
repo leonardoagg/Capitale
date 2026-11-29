@@ -160,3 +160,18 @@ test("archivia una categoria senza eliminare i movimenti che la riferiscono", as
   assert.equal((await database.get(STORE.movements, "category-movement")).categoryId, category.id);
   database.close();
 });
+
+test("modifica ed elimina un movimento senza alterare le posizioni patrimoniali", async () => {
+  const database = await CapitaleDatabase.open();
+  const position = { id: "independent-position", type: "checking", name: "Conto indipendente", status: "active", currentValueCents: 50000 };
+  await database.put(STORE.positions, position);
+  const movement = { id: "independent-movement", kind: "expense", expenseType: "variable", amountCents: 1000, categoryId: "expense-variable-other", date: "2026-12-31" };
+  await database.put(STORE.movements, movement);
+  await database.put(STORE.movements, { ...movement, amountCents: 1500, date: "2027-01-01" });
+  assert.deepEqual(await database.get(STORE.movements, movement.id), { ...movement, amountCents: 1500, date: "2027-01-01" });
+  assert.deepEqual(await database.get(STORE.positions, position.id), position);
+  await database.delete(STORE.movements, movement.id);
+  assert.equal(await database.get(STORE.movements, movement.id), undefined);
+  assert.deepEqual(await database.get(STORE.positions, position.id), position);
+  database.close();
+});

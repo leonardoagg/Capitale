@@ -30,3 +30,8 @@ test("accetta i campi informativi di una obbligazione e rifiuta una scadenza non
   assert.doesNotThrow(() => assertPosition({ type: "bond", name: "Obbligazione sintetica", status: "active", currentValueCents: 1000, investedCapitalCents: 900, institution: "Broker", isin: "IT0000000000", coupon: "3,00%", maturityDate: "2030-12-31" }));
   assert.throws(() => assertPosition({ type: "deposit", name: "Deposito", status: "active", currentValueCents: 1000, maturityDate: "2030-02-30" }), /Scadenza/);
 });
+
+test("rifiuta importi e date dei movimenti non validi", () => {
+  assert.throws(() => assertMovement({ kind: "expense", amountCents: -1, date: "2026-11-01", categoryId: "expense-variable-other", expenseType: "variable" }));
+  assert.throws(() => assertMovement({ kind: "income", amountCents: 100, date: "2026-02-30", categoryId: "income-other" }));
+});

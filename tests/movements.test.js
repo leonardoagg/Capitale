@@ -28,3 +28,15 @@ test("raggruppa entrate e uscite per mese senza coinvolgere il patrimonio", () =
   ]);
   assert.deepEqual(history, [{ month: "2026-10", incomeCents: 0, expenseCents: 200, balanceCents: -200 }, { month: "2026-11", incomeCents: 1000, expenseCents: 300, balanceCents: 700 }]);
 });
+
+test("rispetta i confini tra dicembre e gennaio e ricalcola dopo una modifica data", () => {
+  const movements = [
+    { id: "new-year", kind: "expense", expenseType: "variable", amountCents: 2500, date: "2026-12-31" },
+    { id: "january", kind: "income", amountCents: 10000, date: "2027-01-01" }
+  ];
+  assert.equal(calculateMonthlySummary(movements, "2026-12").expenseCents, 2500);
+  assert.equal(calculateMonthlySummary(movements, "2027-01").incomeCents, 10000);
+  const moved = movements.map((movement) => movement.id === "new-year" ? { ...movement, date: "2027-01-01", amountCents: 3000 } : movement);
+  assert.equal(calculateMonthlySummary(moved, "2026-12").expenseCents, 0);
+  assert.equal(calculateMonthlySummary(moved, "2027-01").expenseCents, 3000);
+});
