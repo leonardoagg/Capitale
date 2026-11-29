@@ -67,14 +67,15 @@ function homeView(state, render) {
   const summary = calculateWealthSummary(state.positions);
   const monthly = calculateMonthlySummary(state.movements, todayCivilDate().slice(0, 7));
   const latestSnapshot = [...state.snapshots].sort((left, right) => `${right.effectiveDate}${right.createdAt}`.localeCompare(`${left.effectiveDate}${left.createdAt}`))[0];
-  const variation = calculateWealthVariation(calculateWealthHistory(state.snapshots, state.snapshotItems));
+  const allHistory = calculateWealthHistory(state.snapshots, state.snapshotItems);
+  const history = filterWealthHistory(allHistory, state.homeWealthRange);
+  const variation = calculateWealthVariation(history);
   const intro = element("section", "intro");
   intro.append(element("h1", "page-title", "Panoramica"), element("p", "subtitle", "Il tuo spazio finanziario, senza dati dimostrativi."));
   const wealth = element("section", "hero-card");
   wealth.append(element("p", "card-label", "Patrimonio totale"), element("strong", "hero-value", hidden(state, latestSnapshot ? formatEuro(summary.totalCents) : "Non ancora rilevato")), element("p", "hint", latestSnapshot ? `Ultima fotografia: ${formatCivilDate(latestSnapshot.effectiveDate)}` : "Aggiungi una posizione per iniziare a tracciare il patrimonio."));
   if (variation) wealth.append(element("p", "metric-detail", `${variation.differenceCents >= 0 ? "+" : "−"}${hidden(state, formatEuro(Math.abs(variation.differenceCents)))} dalla fotografia del ${formatCivilDate(variation.referenceDate)}${variation.percent == null ? " · percentuale non disponibile" : ` · ${variation.percent >= 0 ? "+" : ""}${variation.percent.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`}`));
-  const history = calculateWealthHistory(state.snapshots, state.snapshotItems);
-  if (history.length) wealth.append(homeWealthChart(state, render, filterWealthHistory(history, state.homeWealthRange)));
+  if (allHistory.length) wealth.append(homeWealthChart(state, render, history));
   const quick = element("div", "two-column");
   quick.append(metricCard("Liquidità", hidden(state, formatEuro(summary.liquidityCents)), summary.lockedDepositCents ? `Vincolata: ${hidden(state, formatEuro(summary.lockedDepositCents))}` : ""), metricCard("Investimenti", hidden(state, formatEuro(summary.investmentValueCents)), summary.investedCapitalCents ? `Capitale: ${hidden(state, formatEuro(summary.investedCapitalCents))}` : ""));
   const month = element("section", "section-card");
