@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateInvestmentGain, calculateInvestmentHistory, calculateWealthAllocation, calculateWealthHistory, calculateWealthSummary, calculateWealthVariation } from "../js/domain/wealth.js";
+import { calculateInvestmentGain, calculateInvestmentHistory, calculateInvestmentPerformance, calculateWealthAllocation, calculateWealthHistory, calculateWealthSummary, calculateWealthVariation } from "../js/domain/wealth.js";
 
 test("calcola patrimonio, liquidità e investimenti senza usare movimenti", () => {
   const summary = calculateWealthSummary([
@@ -58,4 +58,5 @@ test("deriva allocazione e andamento investimenti dagli importi locali effettivi
   assert.deepEqual(calculateWealthAllocation([{ type: "checking", status: "active", currentValueCents: 300 }, { type: "etf", status: "active", currentValueCents: 700 }]), [{ type: "checking", valueCents: 300, percent: 30 }, { type: "etf", valueCents: 700, percent: 70 }]);
   assert.equal(calculateWealthAllocation([{ type: "checking", status: "active", currentValueCents: -1 }]), null);
   assert.deepEqual(calculateInvestmentHistory([{ id: "first", effectiveDate: "2026-11-01", createdAt: "2026-11-01T10:00:00Z" }, { id: "second", effectiveDate: "2026-11-02", createdAt: "2026-11-02T10:00:00Z" }], [{ snapshotId: "first", type: "etf", valueCents: 100, investedCapitalCents: 80 }, { snapshotId: "second", type: "bond", valueCents: 150, investedCapitalCents: 120 }]), [{ effectiveDate: "2026-11-01", valueCents: 100, investedCapitalCents: 80 }, { effectiveDate: "2026-11-02", valueCents: 150, investedCapitalCents: 120 }]);
+  assert.deepEqual(calculateInvestmentPerformance([{ effectiveDate: "2026-11-01", valueCents: 1000, investedCapitalCents: 900 }, { effectiveDate: "2026-11-02", valueCents: 1200, investedCapitalCents: 1000 }]), { valueCents: 1200, investedCapitalCents: 1000, gainCents: 200, gainPercent: 20, periodChangeCents: 200, referenceDate: "2026-11-01" });
 });

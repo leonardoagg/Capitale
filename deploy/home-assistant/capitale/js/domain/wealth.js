@@ -78,3 +78,18 @@ export function calculateInvestmentHistory(snapshots, snapshotItems) {
     return { effectiveDate: snapshot.effectiveDate, valueCents: sumCents(investments.map((item) => item.valueCents)), investedCapitalCents: sumCents(investments.map((item) => item.investedCapitalCents ?? 0)) };
   });
 }
+
+export function calculateInvestmentPerformance(history) {
+  if (!Array.isArray(history) || !history.length) return null;
+  const latest = history.at(-1);
+  const first = history[0];
+  const gainCents = latest.valueCents - latest.investedCapitalCents;
+  return {
+    valueCents: latest.valueCents,
+    investedCapitalCents: latest.investedCapitalCents,
+    gainCents,
+    gainPercent: latest.investedCapitalCents > 0 ? gainCents / latest.investedCapitalCents * 100 : null,
+    periodChangeCents: history.length > 1 ? latest.valueCents - first.valueCents : null,
+    referenceDate: history.length > 1 ? first.effectiveDate : null
+  };
+}
