@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateInvestmentGain, calculateWealthHistory, calculateWealthSummary } from "../js/domain/wealth.js";
+import { calculateInvestmentGain, calculateWealthHistory, calculateWealthSummary, calculateWealthVariation } from "../js/domain/wealth.js";
 
 test("calcola patrimonio, liquidità e investimenti senza usare movimenti", () => {
   const summary = calculateWealthSummary([
@@ -46,4 +46,10 @@ test("costruisce lo storico soltanto dalle fotografie realmente disponibili", ()
 test("mostra una sola fotografia, la più recente, per ciascun giorno", () => {
   const history = calculateWealthHistory([{ id: "old", effectiveDate: "2026-11-27", createdAt: "2026-11-27T08:00:00Z" }, { id: "new", effectiveDate: "2026-11-27", createdAt: "2026-11-27T12:00:00Z" }], [{ snapshotId: "old", valueCents: 100 }, { snapshotId: "new", valueCents: 200 }]);
   assert.deepEqual(history.map((item) => item.totalCents), [200]);
+});
+
+test("calcola la variazione solo tra fotografie effettive e non espone percentuali con riferimento non positivo", () => {
+  assert.deepEqual(calculateWealthVariation([{ effectiveDate: "2026-11-01", totalCents: 10000 }, { effectiveDate: "2026-11-03", totalCents: 12500 }]), { referenceDate: "2026-11-01", latestDate: "2026-11-03", differenceCents: 2500, percent: 25 });
+  assert.equal(calculateWealthVariation([{ effectiveDate: "2026-11-01", totalCents: 0 }, { effectiveDate: "2026-11-03", totalCents: 500 }]).percent, null);
+  assert.equal(calculateWealthVariation([{ effectiveDate: "2026-11-01", totalCents: 100 }]), null);
 });

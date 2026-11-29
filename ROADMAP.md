@@ -60,7 +60,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 
 **Obiettivo:** dare visione immediata del patrimonio e dei flussi registrati, senza mescolare i calcoli.
 
-- [ ] Home con patrimonio, variazione, grafico storico, liquidità/investimenti, ultimo aggiornamento, riepilogo mensile e azione rapida. — Patrimonio, liquidità/investimenti, ultimo aggiornamento, riepilogo mensile e azione rapida sono implementati; restano variazione e grafico in Home.
+- [ ] Home con patrimonio, variazione, grafico storico, liquidità/investimenti, ultimo aggiornamento, riepilogo mensile e azione rapida. — Patrimonio, variazione da fotografie reali, liquidità/investimenti, ultimo aggiornamento, riepilogo mensile e azione rapida sono implementati; resta il grafico storico nella Home.
 - [ ] Chart.js locale; cinque grafici previsti dalle specifiche.
 - [ ] Filtri temporali, legende, tooltip, date effettive e stati senza dati.
 - [ ] Coerenza tra calcoli e viste; evitare grafici ingannevoli per saldi negativi, un solo snapshot e totali zero.

@@ -42,3 +42,16 @@ export function calculateWealthHistory(snapshots, snapshotItems) {
   }
   return [...latestByDate.values()].sort((left, right) => left.effectiveDate.localeCompare(right.effectiveDate)).map((snapshot) => ({ id: snapshot.id, effectiveDate: snapshot.effectiveDate, totalCents: sumCents(snapshotItems.filter((item) => item.snapshotId === snapshot.id).map((item) => item.valueCents)) }));
 }
+
+export function calculateWealthVariation(history) {
+  if (!Array.isArray(history) || history.length < 2) return null;
+  const reference = history[0];
+  const latest = history.at(-1);
+  const differenceCents = latest.totalCents - reference.totalCents;
+  return {
+    referenceDate: reference.effectiveDate,
+    latestDate: latest.effectiveDate,
+    differenceCents,
+    percent: reference.totalCents > 0 ? (differenceCents / reference.totalCents) * 100 : null
+  };
+}
