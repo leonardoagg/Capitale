@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
 import { createBackup, restoreBackup, validateBackup } from "../js/backup/backup.js";
 import { decryptBackup, encryptBackup } from "../js/backup/crypto.js";
-import { movementsCsv } from "../js/backup/csv.js";
+import { movementsCsv, positionsCsv } from "../js/backup/csv.js";
 import { createPinRecord, verifyPin } from "../js/security/pin.js";
 import { CapitaleDatabase } from "../js/db/database.js";
 import { STORE } from "../js/db/schema.js";
@@ -26,6 +26,39 @@ test("rifiuta formati e identificatori duplicati", () => {
   const data = Object.fromEntries(["positions", "snapshots", "snapshotItems", "movements", "categories", "settings"].map((store) => [store, []]));
   data.movements = [{ id: "same" }, { id: "same" }];
   assert.throws(() => validateBackup({ format: "capitale-backup", formatVersion: 1, createdAt: "2026-11-27T10:00:00.000Z", data }));
+  assert.throws(() => validateBackup({ format: "capitale-backup", formatVersion: 99, createdAt: "2026-11-27T10:00:00.000Z", data }));
+});
+
+test("round-trip standard e cifrato ricostruisce i dati senza alterare la sicurezza locale", async () => {
+  const source = await CapitaleDatabase.open({ databaseName: "capitale-backup-source-test" });
+  const target = await CapitaleDatabase.open({ databaseName: "capitale-backup-target-test" });
+  await source.clearAllData(); await target.clearAllData();
+  const position = { id: "roundtrip-position", type: "etf", name: "ETF sintetico", status: "active", currentValueCents: 125000, investedCapitalCents: 100000 };
+  const movement = { id: "roundtrip-movement", kind: "expense", expenseType: "variable", amountCents: 1234, categoryId: "expense-variable-other", date: "2026-11-27" };
+  await source.put(STORE.positions, position); await source.put(STORE.movements, movement);
+  await target.put(STORE.security, { key: "pin", verifier: "locale" });
+  const backup = await createBackup(source, new Date("2026-11-27T10:00:00.000Z"));
+  await restoreBackup(target, backup);
+  assert.deepEqual(await target.get(STORE.positions, position.id), position);
+  assert.deepEqual(await target.get(STORE.movements, movement.id), movement);
+  assert.deepEqual(await target.get(STORE.security, "pin"), { key: "pin", verifier: "locale" });
+  const encrypted = await encryptBackup(backup, "password-di-prova");
+  await target.delete(STORE.movements, movement.id);
+  await restoreBackup(target, await decryptBackup(encrypted, "password-di-prova"));
+  assert.deepEqual(await target.get(STORE.movements, movement.id), movement);
+  source.close(); target.close();
+});
+
+test("un ripristino non valido conserva intatti i dati esistenti", async () => {
+  const db = await CapitaleDatabase.open({ databaseName: "capitale-backup-atomic-test" });
+  await db.clearAllData();
+  const existing = { id: "preserve-movement", kind: "income", amountCents: 100, categoryId: "income-other", date: "2026-11-27" };
+  await db.put(STORE.movements, existing);
+  const data = Object.fromEntries(["positions", "snapshots", "snapshotItems", "movements", "categories", "settings"].map((store) => [store, []]));
+  data.movements = [{ id: "invalid", kind: "income", amountCents: 100, categoryId: "missing", date: "2026-11-27" }];
+  await assert.rejects(() => restoreBackup(db, { format: "capitale-backup", formatVersion: 1, createdAt: "2026-11-27T10:00:00.000Z", data }));
+  assert.deepEqual(await db.get(STORE.movements, existing.id), existing);
+  db.close();
 });
 
 test("rifiuta riferimenti e record finanziari incoerenti prima del ripristino", () => {
@@ -53,6 +86,7 @@ test("esporta CSV con separatore italiano e neutralizza formule", () => {
   assert.match(csv, /27\/11\/2026|2026-11-27/);
   assert.match(csv, /12,34/);
   assert.match(csv, /'=1\+1/);
+  assert.match(positionsCsv([{ name: "=formula", type: "cash", status: "active", currentValueCents: 100 }]), /'=formula/);
 });
 
 test("conserva soltanto un verificatore del PIN", async () => {

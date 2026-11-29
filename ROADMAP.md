@@ -81,7 +81,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Stato backup e avviso interno a 30 giorni, nessuna notifica push.
 - [x] PIN facoltativo, sblocco e blocco di sessione, gestione PIN dimenticato; limitazioni documentate.
 - [x] Cancellazione dati con doppia conferma e offerta backup. — Flusso verificato in browser desktop con dati demo il 2026-11-29, senza eseguire la cancellazione.
-- [ ] Test round-trip standard/cifrato, password errata, file alterato, formato/versione non supportati, riferimenti invalidi, restore interrotto, export CSV, PIN e assenza di segreti nel backup.
+- [x] Test round-trip standard/cifrato, password errata, file alterato, formato/versione non supportati, riferimenti invalidi, restore interrotto, export CSV, PIN e assenza di segreti nel backup. — 40 test automatici superati il 2026-11-29; ripristino non valido verificato senza alterare i dati esistenti.
 
 **Gate:** backup e ripristino ricostruiscono esattamente dati e totali in ambiente di test; un errore non cancella o altera il database corrente; nessun PIN/password esportato.
 
@@ -137,7 +137,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 | M3 Patrimonio | Completata in ambiente automatico | Inserimento, modifica, archiviazione, aggiornamento massivo, storico, schede dettaglio e casi limite testati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4 Movimenti | Completata in ambiente automatico | Inserimento, modifica, eliminazione, selettore mese, categorie personalizzate e test di confine completati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M5 Home e Analisi | In corso | Andamento patrimonio e confronto mensile entrate/uscite implementati; restano distribuzione, andamento investimenti, filtri e collaudo delle viste. |
-| M6 Backup e sicurezza | In corso | Backup JSON/cifrato, restore validato, CSV, promemoria, PIN e pulizia locale implementati; resta la doppia conferma con proposta di backup e il collaudo browser/iPhone. |
+| M6 Backup e sicurezza | Completata in ambiente automatico | Backup JSON/cifrato, restore validato, CSV, promemoria, PIN e pulizia locale con doppia conferma implementati e testati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M7 Collaudo | Da iniziare | |
 | M8 Pubblicazione | Da iniziare | |
 
