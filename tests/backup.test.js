@@ -28,6 +28,16 @@ test("rifiuta formati e identificatori duplicati", () => {
   assert.throws(() => validateBackup({ format: "capitale-backup", formatVersion: 1, createdAt: "2026-11-27T10:00:00.000Z", data }));
 });
 
+test("rifiuta riferimenti e record finanziari incoerenti prima del ripristino", () => {
+  const data = Object.fromEntries(["positions", "snapshots", "snapshotItems", "movements", "categories", "settings"].map((store) => [store, []]));
+  data.categories = [{ id: "income-other", kind: "income", expenseType: null, name: "Altro", archived: false }];
+  data.movements = [{ id: "invalid-reference", kind: "income", amountCents: 100, categoryId: "missing", date: "2026-11-27" }];
+  assert.throws(() => validateBackup({ format: "capitale-backup", formatVersion: 1, createdAt: "2026-11-27T10:00:00.000Z", data }), /Categoria movimento/);
+  data.movements = [];
+  data.snapshotItems = [{ id: "invalid-snapshot-item", snapshotId: "missing", positionId: "former-position", type: "cash", name: "Storico", valueCents: 100 }];
+  assert.throws(() => validateBackup({ format: "capitale-backup", formatVersion: 1, createdAt: "2026-11-27T10:00:00.000Z", data }), /Riga storica/);
+});
+
 test("cifra e decifra il backup e rifiuta password o contenuto alterato", async () => {
   const data = Object.fromEntries(["positions", "snapshots", "snapshotItems", "movements", "categories", "settings"].map((store) => [store, []]));
   const backup = { format: "capitale-backup", formatVersion: 1, createdAt: "2026-11-27T10:00:00.000Z", data };
