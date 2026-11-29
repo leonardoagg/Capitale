@@ -73,14 +73,14 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 
 **Obiettivo:** dati trasferibili e recuperabili, senza servizi esterni.
 
-- [ ] Backup JSON completo, versionato, senza segreti; nome file con data. — Formato versionato senza segreti implementato; resta il nome file con data e ora.
+- [x] Backup JSON completo, versionato, senza segreti; nome file con data. — Formato versionato senza segreti; nome file locale con data e ora implementato il 2026-11-29.
 - [x] Backup cifrato facoltativo con Web Crypto, AES-256-GCM e derivazione PBKDF2, formati documentati.
 - [ ] Esportazione tramite condivisione/file o fallback download; messaggi coerenti con l'esito osservabile.
 - [x] Ripristino con validazione, anteprima, conferma, sostituzione atomica e rollback.
 - [x] Export CSV per movimenti e patrimonio/storico, escaping e mitigazione formule.
 - [x] Stato backup e avviso interno a 30 giorni, nessuna notifica push.
 - [x] PIN facoltativo, sblocco e blocco di sessione, gestione PIN dimenticato; limitazioni documentate.
-- [ ] Cancellazione dati con doppia conferma e offerta backup.
+- [x] Cancellazione dati con doppia conferma e offerta backup. — Flusso verificato in browser desktop con dati demo il 2026-11-29, senza eseguire la cancellazione.
 - [ ] Test round-trip standard/cifrato, password errata, file alterato, formato/versione non supportati, riferimenti invalidi, restore interrotto, export CSV, PIN e assenza di segreti nel backup.
 
 **Gate:** backup e ripristino ricostruiscono esattamente dati e totali in ambiente di test; un errore non cancella o altera il database corrente; nessun PIN/password esportato.
