@@ -14,7 +14,7 @@ Prima di intervenire:
 
 - Mantenere patrimonio e movimenti mensili come due sistemi indipendenti. Nessuna modifica automatica del patrimonio a seguito di un movimento; nessuna creazione automatica di movimenti a seguito di una variazione patrimoniale.
 - Dati finanziari nel database IndexedDB del dispositivo. Nessun backend, account, analytics, telemetria, collegamento bancario, API di quotazione o invio di dati finanziari a terzi.
-- Nessun budget, previsione, obiettivo di risparmio, movimento programmato o notifica push nella V1.0.
+- Nessun budget, obiettivo di risparmio o notifica push nella V1.0. I soli movimenti previsionali consentiti sono i «Movimenti previsti» definiti in `SPECIFICATIONS.md`: restano separati da patrimonio e movimenti registrati.
 - Italiano, EUR, interfaccia Dark finanziaria, mobile-first, ottimizzata per Safari e PWA standalone su iPhone.
 - Dipendenze runtime e risorse essenziali servite dallo stesso sito e disponibili offline; non dipendere da CDN, font remoti o servizi a pagamento.
 - Hosting statico su GitHub Pages; il codice può essere pubblico, i dati dell'utente no. Non inserire dati reali, backup, credenziali o segreti in file, commit, log, issue o test.

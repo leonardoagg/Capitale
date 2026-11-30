@@ -32,7 +32,7 @@ Barra inferiore persistente con quattro sezioni: **Home**, **Patrimonio**, **Mov
 |---|---|
 | Home / Panoramica | Totale patrimoniale, grafico storico, liquidità, investimenti, data aggiornamento, riepilogo movimenti del mese, accesso rapido |
 | Patrimonio | Gruppi espandibili, singole posizioni, aggiornamento massivo, storico e schede dettaglio |
-| Movimenti / Movimenti mensili | Selettore mese, entrate, uscite, bilancio registrato, ripartizione delle spese, elenco e inserimento/modifica |
+| Movimenti / Movimenti mensili | Selettore mese, schede **Registrati** e **Previsti**, totali separati, ripartizione delle spese, elenco e inserimento/modifica |
 | Analisi | Grafici patrimoniali e dei movimenti, distinti per contesto |
 | Impostazioni | Categorie, privacy/PIN, backup, esportazione e ripristino |
 
@@ -80,7 +80,7 @@ Mostrare nome, tipo, ISIN se presente, valore attuale, capitale investito, plus/
 
 ## 4. Movimenti mensili
 
-Registro manuale di entrate e uscite, separato dal patrimonio. Nessun movimento programmato, nemmeno lo stipendio. Nessun budget, previsione o avviso di soglia.
+Registro manuale di entrate e uscite, separato dal patrimonio. I Movimenti registrati restano manuali; i Movimenti previsti sono un registro distinto e non una riconciliazione bancaria. Nessun budget, obiettivo di risparmio o avviso di soglia.
 
 ### 4.1 Dati di un movimento
 
@@ -120,6 +120,20 @@ Le tre macro-tipologie di uscita restano fisse. Le sottocategorie sono personali
 - Mese senza dati: mostrare zero per i totali registrati e un messaggio «Nessun movimento registrato», non suggerire che non ci siano state spese reali.
 - Importazione di estratti conto CSV e categorizzazione automatica non incluse nella V1.0; l'esportazione CSV è invece inclusa.
 
+### 4.4 Movimenti previsti
+
+I Movimenti previsti servono a rappresentare accrediti e spese attesi con elevata probabilità. Non modificano mai il Patrimonio, non concorrono ai totali **registrati**, non generano automaticamente un Movimento registrato e non sono un saldo bancario.
+
+- La schermata Movimenti ha due schede: **Registrati** e **Previsti**. Entrambe rispettano il mese selezionato; i rispettivi elenchi e totali non si mescolano.
+- Un previsto ha gli stessi campi di un movimento registrato: entrata/uscita, importo positivo in centesimi, categoria compatibile, tipologia obbligatoria per le uscite, data civile e descrizione facoltativa.
+- Totali previsti del mese: Entrate previste, Uscite previste e Netto previsto = entrate previste − uscite previste. Non includono i movimenti registrati del mese.
+- Un previsto una tantum appartiene esclusivamente al mese della sua data. Rimane consultabile anche se scaduto; non viene riportato in avanti né eliminato automaticamente.
+- Da un previsto l'utente può **Modificare**, **Eliminare** o **Registra**. Registra crea, dopo conferma atomica, un Movimento registrato con gli stessi campi e rimuove soltanto l'istanza prevista di quel mese. Non crea né modifica snapshot o posizioni.
+- Le ricorrenze sono modelli gestiti in Impostazioni → **Movimenti previsti ricorrenti**. Un modello contiene gli stessi campi, il giorno del mese (1–31), stato attivo e data di inizio. Creare un modello nel mese corrente genera subito la relativa istanza prevista corrente; le generazioni successive avvengono una sola volta alla prima apertura dell'app nel mese corrente. Non vengono create istanze nei mesi futuri, non si recuperano mesi passati e l'apertura di un mese passato/futuro non genera dati.
+- Modificare, eliminare o registrare un'istanza non altera il modello ricorrente. Modificare/disattivare un modello influenza soltanto generazioni future; non riscrive istanze già generate. L'azione rapida «Modifica ricorrenza» dalla scheda Previsti porta al relativo modello.
+- Se il giorno configurato non esiste nel mese di destinazione (es. 31 febbraio), l'istanza usa l'ultimo giorno civile valido di quel mese.
+- Non esistono notifiche push, esecuzioni in background o addebiti automatici: la generazione avviene esclusivamente mentre l'app locale è aperta.
+
 ## 5. Home — Panoramica
 
 Ordine di visualizzazione su iPhone:
@@ -130,6 +144,8 @@ Ordine di visualizzazione su iPhone:
 5. Movimenti del mese corrente: entrate, uscite registrate, bilancio registrato, piccola ripartizione per le tre tipologie.
 6. Pulsante «Nuovo movimento», accesso rapido alle sezioni e barra di navigazione inferiore.
 7. Avviso discreto per il backup quando dovuto (vedi §8).
+
+Vicino al Patrimonio totale mostrare in arancione **Patrimonio previsto** = patrimonio totale + netto previsto del mese corrente. È una proiezione informativa: non include il bilancio dei movimenti registrati e non modifica il patrimonio effettivo.
 
 I due riepiloghi devono essere visivamente distinti. Il patrimonio deriva dagli ultimi dati patrimoniali, non dal bilancio del mese. Niente grafici fittizi, percentuali o trend inventati quando mancano dati.
 
@@ -227,6 +243,8 @@ La struttura seguente traduce i requisiti in un modello iniziale; Codex può ada
 | `snapshots` | id, effectiveDate, createdAt, valori delle posizioni (o relazione atomica a snapshot items) |
 | `snapshotItems` (se separato) | snapshotId, positionId, type/name storici, valueCents, investedCapitalCents?, depositType?, valuedOn |
 | `movements` | id, kind, amountCents, categoryId, expenseType? (solo uscite), date, description?, createdAt, updatedAt |
+| `plannedMovements` | id, kind, amountCents, categoryId, expenseType?, date, description?, recurringTemplateId?, createdAt, updatedAt |
+| `recurringPlannedMovements` | id, kind, amountCents, categoryId, expenseType?, dayOfMonth, description?, active, startsOn, createdAt, updatedAt |
 | `categories` | id, kind, expenseType?, name, archived |
 | `settings` | preferenze UI, metadati di backup locale, impostazioni applicative |
 | `security` | metadati PIN locali, non esportabili |
@@ -249,6 +267,6 @@ Importi in centesimi interi, ID stabili (es. UUID), date civili `YYYY-MM-DD`, ti
 
 ## 12. Esclusioni e stato delle decisioni
 
-Esclusi dalla V1.0: collegamenti bancari, importazione CSV bancaria, quotazioni automatiche, trading, storico dettagliato delle compravendite, contabilità completa, gestione debiti, budget, obiettivi, previsioni, movimenti programmati, notifiche push, account, sincronizzazione cloud, pubblicità e servizi a pagamento.
+Esclusi dalla V1.0: collegamenti bancari, importazione CSV bancaria, quotazioni automatiche, trading, storico dettagliato delle compravendite, contabilità completa, gestione debiti, budget, obiettivi, previsioni diverse dai Movimenti previsti qui definiti, notifiche push, account, sincronizzazione cloud, pubblicità e servizi a pagamento.
 
-Le decisioni di prodotto concordate sono nome, PWA locale/offline, separazione dei sistemi, gestione intermedia investimenti, movimenti manuali con tre tipi di spesa, dashboard e navigazione, stile Dark, PIN facoltativo, backup manuale anche cifrato, avviso a 30 giorni, ripristino ed export CSV. Palette, categorie iniziali, struttura dati, campi facoltativi, regole tecniche di snapshot, gestione PIN e dettagli crittografici sono precisazioni di implementazione coerenti con la progettazione, non ulteriori funzionalità richieste dall'utente. Eventuali ambiguità residue vanno risolte privilegiando semplicità, conservazione dei dati e trasparenza, documentando le scelte. Compatibilità iOS, storage e backup restano da verificare su dispositivo reale; nessun codice è stato ancora collaudato con questi documenti.
+Le decisioni di prodotto concordate sono nome, PWA locale/offline, separazione dei sistemi, gestione intermedia investimenti, movimenti manuali con tre tipi di spesa, Movimenti previsti separati con ricorrenze non precompilate, dashboard e navigazione, stile Dark, PIN facoltativo, backup manuale anche cifrato, avviso a 30 giorni, ripristino ed export CSV. Palette, categorie iniziali, struttura dati, campi facoltativi, regole tecniche di snapshot, gestione PIN e dettagli crittografici sono precisazioni di implementazione coerenti con la progettazione, non ulteriori funzionalità richieste dall'utente. Eventuali ambiguità residue vanno risolte privilegiando semplicità, conservazione dei dati e trasparenza, documentando le scelte. Compatibilità iOS, storage e backup restano da verificare su dispositivo reale; nessun codice è stato ancora collaudato con questi documenti.
