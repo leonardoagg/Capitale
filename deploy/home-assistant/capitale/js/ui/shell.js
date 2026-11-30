@@ -9,15 +9,16 @@ import { createBackup, restoreBackup, validateBackup } from "../backup/backup.js
 import { decryptBackup, encryptBackup } from "../backup/crypto.js";
 import { movementsCsv, plannedMovementsCsv, positionsCsv } from "../backup/csv.js";
 import { createPinRecord, verifyPin } from "../security/pin.js";
+import { getStorageProtectionStatus, requestStorageProtection, STORAGE_PROTECTION_STATUS } from "../storage/persistence.js";
 
 const NAV_ITEMS = [["home", "⌂", "Home"], ["wealth", "◫", "Patrimonio"], ["movements", "⇅", "Movimenti"], ["analysis", "◔", "Analisi"]];
 
 export function renderShell(root, { database }) {
   if (!database) return renderFatalError(root, new Error("Non è possibile inizializzare l’archivio locale su questo dispositivo."));
-  const state = { current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], plannedMovements: [], recurringPlannedMovements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingPlannedMovementId: null, editingRecurringTemplateId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, addingPlannedMovement: false, movementsTab: "registered", bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, recurringPlannedPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", database };
+  const state = { current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], plannedMovements: [], recurringPlannedMovements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingPlannedMovementId: null, editingRecurringTemplateId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, addingPlannedMovement: false, movementsTab: "registered", bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, recurringPlannedPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", storageProtection: null, database };
   const render = () => root.replaceChildren(createApp(state, render));
   state.refreshPositions = async () => { [state.positions, state.snapshots, state.snapshotItems, state.movements, state.plannedMovements, state.recurringPlannedMovements, state.categories, state.settings] = await Promise.all([database.getAll(STORE.positions), database.getAll(STORE.snapshots), database.getAll(STORE.snapshotItems), database.getAll(STORE.movements), database.getAll(STORE.plannedMovements), database.getAll(STORE.recurringPlannedMovements), database.getAll(STORE.categories), database.getAll(STORE.settings)]); render(); };
-  state.initialize = async () => { await database.materializeRecurringPlannedMovements({ month: state.selectedMonth, createId }); state.pinRecord = await database.get(STORE.security, "pin"); state.locked = Boolean(state.pinRecord); state.ready = true; await state.refreshPositions(); };
+  state.initialize = async () => { state.storageProtection = await getStorageProtectionStatus(); await database.materializeRecurringPlannedMovements({ month: state.selectedMonth, createId }); state.pinRecord = await database.get(STORE.security, "pin"); state.locked = Boolean(state.pinRecord); state.ready = true; await state.refreshPositions(); };
   document.addEventListener("visibilitychange", () => { if (document.hidden && state.pinRecord) { state.locked = true; render(); } });
   render(); state.initialize().catch((error) => renderFatalError(root, error));
 }
@@ -450,6 +451,7 @@ function settingsView(state, render) {
     copy.append(element("h2", "setting-title", title), element("p", "setting-description", description));
     row.append(copy, element("span", "availability", availability)); section.append(row);
   }
+  section.append(storageProtectionRow(state, render));
   const categories = button("Gestisci categorie", "Gestisci categorie", "primary-button"); categories.addEventListener("click", () => { state.categoriesPanel = true; render(); }); section.append(categories);
   const recurring = button("Gestisci ricorrenze previste", "Gestisci movimenti previsti ricorrenti", "secondary-button"); recurring.addEventListener("click", () => { state.recurringPlannedPanel = true; render(); }); section.append(recurring);
   const backup = button("Backup e ripristino", "Apri backup e ripristino", "secondary-button"); backup.addEventListener("click", () => { state.backupPanel = true; render(); }); section.append(backup);
@@ -461,6 +463,29 @@ function settingsView(state, render) {
   if (state.erasePanel) section.append(modal("Cancella tutti i dati", erasePanel(state, render), () => { state.erasePanel = false; state.eraseConfirmed = false; render(); }));
   if (state.pinPanel) section.append(modal("Privacy e PIN", pinPanel(state, render), () => { state.pinPanel = false; render(); }));
   return section;
+}
+
+function storageProtectionRow(state, render) {
+  const protection = state.storageProtection ?? { status: STORAGE_PROTECTION_STATUS.unavailable, reason: "check-failed" };
+  const details = {
+    [STORAGE_PROTECTION_STATUS.protected]: ["Protetta", "Il browser ha confermato la persistenza. Riduce il rischio di rimozione automatica, ma non sostituisce il backup."],
+    [STORAGE_PROTECTION_STATUS.unprotected]: ["Non protetta", "Il browser non ha confermato la persistenza. Puoi richiederla di nuovo, ma la decisione resta del browser."],
+    [STORAGE_PROTECTION_STATUS.unavailable]: ["Funzionalità non disponibile", protection.reason === "non-secure-context" ? "Disponibile solo in un contesto sicuro HTTPS (o equivalente locale). I dati restano locali; crea backup regolari." : "Questo browser non consente di verificare o richiedere la persistenza. I dati restano locali; crea backup regolari."]
+  }[protection.status];
+  const row = element("article", "setting-row storage-protection-row"); const copy = element("div");
+  copy.append(element("h2", "setting-title", "Archiviazione dati"), element("p", "setting-description", details[1]));
+  const status = element("span", `availability storage-${protection.status}`, details[0]); status.setAttribute("role", "status");
+  row.append(copy, status);
+  if (protection.status === STORAGE_PROTECTION_STATUS.unprotected) {
+    const request = button("Richiedi protezione", "Richiedi la persistenza dei dati al browser", "secondary-button");
+    request.addEventListener("click", async () => {
+      request.disabled = true;
+      state.storageProtection = await requestStorageProtection();
+      render();
+    });
+    row.append(request);
+  }
+  return row;
 }
 
 function recurringPlannedPanel(state, render) {

@@ -1,0 +1,1 @@
+.storage-protected{color:var(--gain);border-color:#356650}.storage-unprotected{color:var(--info);border-color:#725d35}.storage-unavailable{color:var(--muted)}.storage-protection-row .secondary-button{width:100%}@media(min-width:600px){.storage-protection-row .secondary-button{grid-column:1/-1}}
