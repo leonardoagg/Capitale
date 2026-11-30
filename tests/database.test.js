@@ -175,3 +175,42 @@ test("modifica ed elimina un movimento senza alterare le posizioni patrimoniali"
   assert.deepEqual(await database.get(STORE.positions, position.id), position);
   database.close();
 });
+
+test("migra senza cancellare i dati esistenti e crea gli archivi dei previsti", async () => {
+  const name = "capitale-migration-planned-test";
+  const oldRequest = indexedDB.open(name, 1);
+  oldRequest.onupgradeneeded = () => {
+    const db = oldRequest.result;
+    const positions = db.createObjectStore(STORE.positions, { keyPath: "id" }); positions.createIndex("by-status", "status"); positions.createIndex("by-type", "type");
+    const snapshots = db.createObjectStore(STORE.snapshots, { keyPath: "id" }); snapshots.createIndex("by-effective-date", "effectiveDate");
+    const snapshotItems = db.createObjectStore(STORE.snapshotItems, { keyPath: "id" }); snapshotItems.createIndex("by-snapshot", "snapshotId"); snapshotItems.createIndex("by-position", "positionId");
+    const movements = db.createObjectStore(STORE.movements, { keyPath: "id" }); movements.createIndex("by-date", "date"); movements.createIndex("by-category", "categoryId"); movements.createIndex("by-kind", "kind");
+    const categories = db.createObjectStore(STORE.categories, { keyPath: "id" }); categories.createIndex("by-kind", "kind"); categories.createIndex("by-expense-type", "expenseType");
+    db.createObjectStore(STORE.settings, { keyPath: "key" }); db.createObjectStore(STORE.security, { keyPath: "key" });
+  };
+  const oldDb = await new Promise((resolve, reject) => { oldRequest.onsuccess = () => resolve(oldRequest.result); oldRequest.onerror = () => reject(oldRequest.error); });
+  const tx = oldDb.transaction(STORE.movements, "readwrite"); tx.objectStore(STORE.movements).put({ id: "kept", kind: "income", amountCents: 1, categoryId: "income-other", date: "2026-01-01" });
+  await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
+  oldDb.close();
+  const migrated = await CapitaleDatabase.open({ databaseName: name });
+  assert.equal((await migrated.get(STORE.movements, "kept")).amountCents, 1);
+  assert.deepEqual(await migrated.getAll(STORE.plannedMovements), []);
+  assert.deepEqual(await migrated.getAll(STORE.recurringPlannedMovements), []);
+  migrated.close();
+});
+
+test("genera una sola istanza prevista corrente e la registra atomicamente", async () => {
+  const database = await CapitaleDatabase.open({ databaseName: "capitale-planned-atomic-test" });
+  await database.clearAllData();
+  const template = { id: "monthly-rent", kind: "expense", amountCents: 90000, categoryId: "expense-fixed-rent", expenseType: "fixed", dayOfMonth: 31, startsOn: "2026-02-10", active: true, createdAt: "2026-02-10T10:00:00.000Z" };
+  await database.put(STORE.recurringPlannedMovements, template);
+  const createId = (() => { let count = 0; return () => `planned-${++count}`; })();
+  const first = await database.materializeRecurringPlannedMovements({ month: "2026-02", now: "2026-02-10T10:00:00.000Z", createId });
+  const second = await database.materializeRecurringPlannedMovements({ month: "2026-02", now: "2026-02-11T10:00:00.000Z", createId });
+  assert.equal(first.length, 1); assert.equal(second.length, 0); assert.equal(first[0].date, "2026-02-28");
+  await database.registerPlannedMovement({ plannedId: first[0].id, movementId: "registered-rent", now: "2026-02-28T09:00:00.000Z" });
+  assert.equal(await database.get(STORE.plannedMovements, first[0].id), undefined);
+  assert.deepEqual(await database.get(STORE.movements, "registered-rent"), { id: "registered-rent", kind: "expense", amountCents: 90000, categoryId: "expense-fixed-rent", date: "2026-02-28", description: undefined, createdAt: "2026-02-28T09:00:00.000Z", updatedAt: "2026-02-28T09:00:00.000Z", expenseType: "fixed" });
+  assert.deepEqual(await database.get(STORE.recurringPlannedMovements, template.id), template);
+  database.close();
+});

@@ -21,3 +21,19 @@ export function calculateMonthlyHistory(movements) {
   }
   return [...months.values()].sort((left, right) => left.month.localeCompare(right.month)).map((totals) => ({ ...totals, balanceCents: totals.incomeCents - totals.expenseCents }));
 }
+
+export function calculatePlannedMonthlySummary(movements, month) {
+  const summary = calculateMonthlySummary(movements, month);
+  return { incomeCents: summary.incomeCents, expenseCents: summary.expenseCents, netCents: summary.balanceCents, movements: summary.movements };
+}
+
+export function recurringDateForMonth(month, dayOfMonth) {
+  if (!/^\d{4}-\d{2}$/.test(month) || !Number.isInteger(dayOfMonth) || dayOfMonth < 1 || dayOfMonth > 31) throw new TypeError("Mese o giorno ricorrente non valido");
+  const [year, monthNumber] = month.split("-").map(Number);
+  const lastDay = new Date(year, monthNumber, 0).getDate();
+  return `${month}-${String(Math.min(dayOfMonth, lastDay)).padStart(2, "0")}`;
+}
+
+export function plannedInstanceFromTemplate(template, month, { id, now, occurrenceKey = `${template.id}:${month}` } = {}) {
+  return { id, kind: template.kind, amountCents: template.amountCents, categoryId: template.categoryId, ...(template.kind === "expense" ? { expenseType: template.expenseType } : {}), date: recurringDateForMonth(month, template.dayOfMonth), description: template.description, recurringTemplateId: template.id, recurrenceMonth: month, occurrenceKey, createdAt: now, updatedAt: now };
+}

@@ -19,6 +19,20 @@ export function assertMovement(movement) {
   if (movement.kind === "income" && movement.expenseType != null) throw new TypeError("Entrata con tipologia non valida");
 }
 
+export function assertPlannedMovement(movement) {
+  assertMovement(movement);
+  if (movement.recurringTemplateId != null && (typeof movement.recurringTemplateId !== "string" || !movement.recurringTemplateId)) throw new TypeError("Ricorrenza movimento non valida");
+  if (movement.recurringTemplateId == null && (movement.occurrenceKey != null || movement.recurrenceMonth != null)) throw new TypeError("Occorrenza prevista non valida");
+  if (movement.recurringTemplateId != null && (!/^\d{4}-\d{2}$/.test(movement.recurrenceMonth) || movement.occurrenceKey !== `${movement.recurringTemplateId}:${movement.recurrenceMonth}`)) throw new TypeError("Occorrenza ricorrente non valida");
+}
+
+export function assertRecurringPlannedMovement(template) {
+  if (!template || typeof template.id !== "string" || !template.id) throw new TypeError("Ricorrenza senza identificatore");
+  assertMovement({ ...template, date: template.startsOn });
+  if (!Number.isInteger(template.dayOfMonth) || template.dayOfMonth < 1 || template.dayOfMonth > 31) throw new TypeError("Giorno ricorrenza non valido");
+  if (typeof template.active !== "boolean") throw new TypeError("Stato ricorrenza non valido");
+}
+
 export function assertPosition(position) {
   if (!position || !POSITION_TYPES.includes(position.type)) throw new TypeError("Tipo posizione non valido");
   if (typeof position.name !== "string" || !position.name.trim()) throw new TypeError("Nome posizione obbligatorio");

@@ -1,11 +1,13 @@
 export const DB_NAME = "capitale";
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export const STORE = Object.freeze({
   positions: "positions",
   snapshots: "snapshots",
   snapshotItems: "snapshotItems",
   movements: "movements",
+  plannedMovements: "plannedMovements",
+  recurringPlannedMovements: "recurringPlannedMovements",
   categories: "categories",
   settings: "settings",
   security: "security"
@@ -54,10 +56,27 @@ export function createSchema(database, transaction) {
   movements.createIndex("by-date", "date");
   movements.createIndex("by-category", "categoryId");
   movements.createIndex("by-kind", "kind");
+  createPlannedMovementStores(database);
   const categories = database.createObjectStore(STORE.categories, { keyPath: "id" });
   categories.createIndex("by-kind", "kind");
   categories.createIndex("by-expense-type", "expenseType");
   database.createObjectStore(STORE.settings, { keyPath: "key" });
   database.createObjectStore(STORE.security, { keyPath: "key" });
   for (const category of defaultCategories()) transaction.objectStore(STORE.categories).put(category);
+}
+
+export function upgradeSchema(database, oldVersion) {
+  if (oldVersion < 2) createPlannedMovementStores(database);
+}
+
+function createPlannedMovementStores(database) {
+  const planned = database.createObjectStore(STORE.plannedMovements, { keyPath: "id" });
+  planned.createIndex("by-date", "date");
+  planned.createIndex("by-category", "categoryId");
+  planned.createIndex("by-kind", "kind");
+  planned.createIndex("by-recurring-template", "recurringTemplateId");
+  planned.createIndex("by-occurrence", "occurrenceKey", { unique: true });
+  const templates = database.createObjectStore(STORE.recurringPlannedMovements, { keyPath: "id" });
+  templates.createIndex("by-active", "active");
+  templates.createIndex("by-starts-on", "startsOn");
 }
