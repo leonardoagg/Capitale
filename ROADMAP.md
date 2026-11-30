@@ -93,6 +93,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Export CSV per movimenti e patrimonio/storico, escaping e mitigazione formule.
 - [x] Stato backup e avviso interno a 30 giorni, nessuna notifica push.
 - [x] PIN facoltativo, sblocco e blocco di sessione, gestione PIN dimenticato; limitazioni documentate.
+- [x] Verifica e richiesta della persistenza dello storage con stato esplicito in Impostazioni; fallback per Safari/iOS, contesti non HTTPS ed errori. — Test automatici degli esiti supportati, negati, non sicuri e in errore eseguiti il 2026-11-30; la persistenza non sostituisce il backup.
 - [x] Cancellazione dati con doppia conferma e offerta backup. — Flusso verificato in browser desktop con dati demo il 2026-11-29, senza eseguire la cancellazione.
 - [x] Test round-trip standard/cifrato, password errata, file alterato, formato/versione non supportati, riferimenti invalidi, restore interrotto, export CSV, PIN e assenza di segreti nel backup. — 40 test automatici superati il 2026-11-29; ripristino non valido verificato senza alterare i dati esistenti.
 
@@ -151,7 +152,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 | M4 Movimenti | Completata in ambiente automatico | Inserimento, modifica, eliminazione, selettore mese, categorie personalizzate e test di confine completati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4P Movimenti previsti | Completata in ambiente automatico e browser desktop | Schema 2, flussi locali, ricorrenze non precompilate, backup/CSV, demo e 46 test automatici verificati il 2026-11-30. Restano il collaudo Safari/iPhone trasversale di M7. |
 | M5 Home e Analisi | In corso | Andamento patrimonio e confronto mensile entrate/uscite implementati; restano distribuzione, andamento investimenti, filtri e collaudo delle viste. |
-| M6 Backup e sicurezza | Completata in ambiente automatico | Backup JSON/cifrato, restore validato, CSV, promemoria, PIN e pulizia locale con doppia conferma implementati e testati. Restano i collaudi browser/iPhone trasversali di M7. |
+| M6 Backup e sicurezza | Completata in ambiente automatico | Backup JSON/cifrato, restore validato, CSV, promemoria, PIN, protezione dello storage e pulizia locale con doppia conferma implementati e testati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M7 Collaudo | Da iniziare | |
 | M8 Pubblicazione | Da iniziare | |
 

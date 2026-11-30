@@ -88,6 +88,10 @@ npm test
 
 I test iPhone/Safari, installazione PWA e offline su dispositivo reale restano verifiche manuali da eseguire prima della release, come indicato in `ROADMAP.md`.
 
+### Archiviazione dati e backup
+
+All'avvio Capitale verifica se il browser ha concesso la persistenza dello storage e nelle Impostazioni permette di richiederla quando disponibile. Questa protezione può ridurre il rischio che il browser elimini dati locali sotto pressione di spazio, ma non è garantita dal browser e non sostituisce mai un backup esportato. Safari/iOS, l'uso fuori da HTTPS e le impostazioni del dispositivo possono non rendere disponibile questa funzione: crea e conserva backup regolari.
+
 ### Demo sintetica
 
 Per provare tutte le schermate senza inserire dati personali, apri `http://localhost:8080/demo.html` quando il server locale è avviato. La demo usa dati fittizi e un database IndexedDB separato da quello dell'app normale; i dati demo sono versionati e riusati anche dalla suite di test. Dettagli in `docs/demo-data.md`.
