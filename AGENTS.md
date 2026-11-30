@@ -56,7 +56,7 @@ capitale/
     backup/
     security/
   assets/
-  icons/
+  icon-*.png
   lib/
   tests/
   docs/

@@ -1,4 +1,4 @@
-const CACHE_NAME = "capitale-shell-v52";
+const CACHE_NAME = "capitale-shell-v53";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -27,10 +27,10 @@ const APP_SHELL = [
   "./js/backup/csv.js",
   "./js/security/pin.js",
   "./js/ui/shell.js",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./icons/icon-maskable-512.png",
-  "./icons/apple-touch-icon.png"
+  "./icon-192.png",
+  "./icon-512.png",
+  "./icon-maskable-512.png",
+  "./apple-touch-icon.png"
 ];
 
 self.addEventListener("install", (event) => {
