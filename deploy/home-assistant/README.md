@@ -10,6 +10,8 @@ Questa cartella contiene la copia statica pronta da servire tramite Home Assista
 
    `https://TUO-DOMINIO-DUCKDNS/local/capitale/index.html`
 
+   L'URL termina volutamente con `index.html`: Home Assistant può rispondere con 403 alla directory `/local/capitale/`, mentre la PWA installata usa ora esplicitamente `index.html` come pagina di avvio.
+
    La demo sintetica separata è disponibile in `https://TUO-DOMINIO-DUCKDNS/local/capitale/demo.html` e non usa il database dell'app normale.
 
 4. In Safari su iPhone usa Condividi → **Aggiungi a schermata Home**.
