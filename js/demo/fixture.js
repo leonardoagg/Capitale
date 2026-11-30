@@ -1,6 +1,8 @@
 import { defaultCategories, STORE } from "../db/schema.js";
 
-export const DEMO_DATABASE_NAME = "capitale-demo";
+// La demo può evolvere senza trattenere una connessione IndexedDB di una versione precedente.
+// È intenzionalmente distinta sia dall'app reale sia dalle versioni demo storiche.
+export const DEMO_DATABASE_NAME = "capitale-demo-v2";
 
 const positions = [
   { id: "demo-checking", type: "checking", name: "Conto principale", institution: "Banca Demo", status: "active", currentValueCents: 684250, valuedOn: "2026-11-29", createdAt: "2026-06-01T09:00:00.000Z", updatedAt: "2026-11-29T09:00:00.000Z" },
