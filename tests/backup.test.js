@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
 import { createBackup, restoreBackup, validateBackup } from "../js/backup/backup.js";
 import { decryptBackup, encryptBackup } from "../js/backup/crypto.js";
-import { movementsCsv, positionsCsv } from "../js/backup/csv.js";
+import { movementsCsv, plannedMovementsCsv, positionsCsv } from "../js/backup/csv.js";
 import { createPinRecord, verifyPin } from "../js/security/pin.js";
 import { CapitaleDatabase } from "../js/db/database.js";
 import { STORE } from "../js/db/schema.js";
@@ -18,6 +18,21 @@ test("esporta e ripristina i dati senza esportare la sicurezza locale", async ()
   await restoreBackup(db, backup);
   assert.equal((await db.get(STORE.movements, "backup-movement")).amountCents, 100);
   assert.equal((await db.get(STORE.security, "pin")).value, "non-esportabile");
+  db.close();
+});
+
+test("include previsti e ricorrenze nel backup senza confonderli con i registrati", async () => {
+  const db = await CapitaleDatabase.open({ databaseName: "capitale-backup-planned-test" });
+  await db.clearAllData();
+  const template = { id: "backup-template", kind: "expense", amountCents: 1000, categoryId: "expense-fixed-bills", expenseType: "fixed", dayOfMonth: 31, startsOn: "2026-11-01", active: true };
+  const planned = { id: "backup-planned", kind: "expense", amountCents: 1000, categoryId: "expense-fixed-bills", expenseType: "fixed", date: "2026-11-30", recurringTemplateId: template.id, recurrenceMonth: "2026-11", occurrenceKey: `${template.id}:2026-11` };
+  await db.put(STORE.recurringPlannedMovements, template); await db.put(STORE.plannedMovements, planned);
+  const backup = await createBackup(db, new Date("2026-11-30T10:00:00.000Z"));
+  assert.equal(backup.formatVersion, 2); assert.deepEqual(backup.data[STORE.plannedMovements], [planned]);
+  await db.clearAllData(); await restoreBackup(db, backup);
+  assert.deepEqual(await db.get(STORE.plannedMovements, planned.id), planned);
+  assert.deepEqual(await db.get(STORE.recurringPlannedMovements, template.id), template);
+  assert.deepEqual(await db.getAll(STORE.movements), []);
   db.close();
 });
 
@@ -87,6 +102,7 @@ test("esporta CSV con separatore italiano e neutralizza formule", () => {
   assert.match(csv, /12,34/);
   assert.match(csv, /'=1\+1/);
   assert.match(positionsCsv([{ name: "=formula", type: "cash", status: "active", currentValueCents: 100 }]), /'=formula/);
+  assert.match(plannedMovementsCsv([{ kind: "expense", expenseType: "fixed", amountCents: 1234, categoryId: "cat", date: "2026-11-30", recurringTemplateId: "rent", description: "=1+1" }], [{ id: "cat", name: "Bollette" }]), /Uscita prevista/);
 });
 
 test("conserva soltanto un verificatore del PIN", async () => {

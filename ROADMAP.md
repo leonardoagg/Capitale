@@ -60,12 +60,12 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 
 **Obiettivo:** rendere disponibili previsioni mensili esplicite senza mescolarle ai movimenti registrati o al patrimonio.
 
-- [ ] Migrare IndexedDB in modo non distruttivo con store e indici per istanze previste e modelli ricorrenti; aggiornare backup, restore, demo e CSV secondo la semantica definita.
-- [ ] Implementare dominio: validazione condivisa, totali previsti, netto previsto, giorno finale del mese e generazione idempotente limitata al mese corrente.
-- [ ] Aggiungere nella schermata Movimenti le schede Registrati/Previsti, CRUD delle istanze, totali previsti e conversione atomica «Registra».
-- [ ] Aggiungere Impostazioni → Movimenti previsti ricorrenti: CRUD modelli, attivazione/disattivazione e azione rapida dall'istanza.
-- [ ] Mostrare in Home, in arancione, Patrimonio previsto = patrimonio totale + netto previsto, senza includere movimenti registrati.
-- [ ] Testare una tantum, ricorrenze 29–31, creazione nel mese corrente, assenza di futuro/backfill, idempotenza, modifica/eliminazione/conversione, indipendenza, migrazione e backup/restore.
+- [x] Migrare IndexedDB in modo non distruttivo con store e indici per istanze previste e modelli ricorrenti; aggiornare backup, restore, demo e CSV secondo la semantica definita. — Schema 2, backup v2 compatibile con v1 e demo separata aggiornati.
+- [x] Implementare dominio: validazione condivisa, totali previsti, netto previsto, giorno finale del mese e generazione idempotente limitata al mese corrente.
+- [x] Aggiungere nella schermata Movimenti le schede Registrati/Previsti, CRUD delle istanze, totali previsti e conversione atomica «Registra».
+- [x] Aggiungere Impostazioni → Movimenti previsti ricorrenti: CRUD modelli, attivazione/disattivazione e azione rapida dall'istanza.
+- [x] Mostrare in Home, in arancione, Patrimonio previsto = patrimonio totale + netto previsto, senza includere movimenti registrati.
+- [x] Testare una tantum, ricorrenze 29–31, creazione nel mese corrente, assenza di futuro/backfill, idempotenza, conversione, indipendenza, migrazione e backup/restore. — 46 test automatici superati il 2026-11-30; demo browser desktop verificata.
 
 **Gate:** istanze previste e movimenti registrati restano distinti; una conversione è atomica; nessuna previsione altera il patrimonio; nessun mese futuro è precompilato.
 
@@ -149,7 +149,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 | M2 Interfaccia | In corso | Navigazione e shell visiva implementate; restano verifica su viewport rappresentative e collaudo iPhone. |
 | M3 Patrimonio | Completata in ambiente automatico | Inserimento, modifica, archiviazione, aggiornamento massivo, storico, schede dettaglio e casi limite testati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4 Movimenti | Completata in ambiente automatico | Inserimento, modifica, eliminazione, selettore mese, categorie personalizzate e test di confine completati. Restano i collaudi browser/iPhone trasversali di M7. |
-| M4P Movimenti previsti | Da iniziare | Requisiti approvati il 2026-11-30; progetto e piano in `docs/planned-movements-design.md`. |
+| M4P Movimenti previsti | Completata in ambiente automatico e browser desktop | Schema 2, flussi locali, ricorrenze non precompilate, backup/CSV, demo e 46 test automatici verificati il 2026-11-30. Restano il collaudo Safari/iPhone trasversale di M7. |
 | M5 Home e Analisi | In corso | Andamento patrimonio e confronto mensile entrate/uscite implementati; restano distribuzione, andamento investimenti, filtri e collaudo delle viste. |
 | M6 Backup e sicurezza | Completata in ambiente automatico | Backup JSON/cifrato, restore validato, CSV, promemoria, PIN e pulizia locale con doppia conferma implementati e testati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M7 Collaudo | Da iniziare | |

@@ -1,6 +1,7 @@
 import { DB_NAME, DB_VERSION, STORE, createSchema, defaultCategories, upgradeSchema } from "./schema.js";
 import { assertMovement, assertPlannedMovement } from "../domain/validation.js";
 import { plannedInstanceFromTemplate } from "../domain/movements.js";
+import { todayCivilDate } from "../domain/date.js";
 
 export class DatabaseError extends Error {
   constructor(message, cause) { super(message, { cause }); this.name = "DatabaseError"; }
@@ -161,6 +162,7 @@ export class CapitaleDatabase {
 
   async materializeRecurringPlannedMovements({ month, now = new Date().toISOString(), createId }) {
     if (!/^\d{4}-\d{2}$/.test(month) || typeof createId !== "function") throw new TypeError("Mese o generatore identificatori non valido.");
+    if (month !== todayCivilDate(new Date(now)).slice(0, 7)) return [];
     const names = [STORE.plannedMovements, STORE.recurringPlannedMovements];
     const transaction = this.#db.transaction(names, "readwrite");
     const completion = transactionDone(transaction);

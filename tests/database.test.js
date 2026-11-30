@@ -207,7 +207,8 @@ test("genera una sola istanza prevista corrente e la registra atomicamente", asy
   const createId = (() => { let count = 0; return () => `planned-${++count}`; })();
   const first = await database.materializeRecurringPlannedMovements({ month: "2026-02", now: "2026-02-10T10:00:00.000Z", createId });
   const second = await database.materializeRecurringPlannedMovements({ month: "2026-02", now: "2026-02-11T10:00:00.000Z", createId });
-  assert.equal(first.length, 1); assert.equal(second.length, 0); assert.equal(first[0].date, "2026-02-28");
+  const future = await database.materializeRecurringPlannedMovements({ month: "2026-03", now: "2026-02-11T10:00:00.000Z", createId });
+  assert.equal(first.length, 1); assert.equal(second.length, 0); assert.equal(future.length, 0); assert.equal(first[0].date, "2026-02-28");
   await database.registerPlannedMovement({ plannedId: first[0].id, movementId: "registered-rent", now: "2026-02-28T09:00:00.000Z" });
   assert.equal(await database.get(STORE.plannedMovements, first[0].id), undefined);
   assert.deepEqual(await database.get(STORE.movements, "registered-rent"), { id: "registered-rent", kind: "expense", amountCents: 90000, categoryId: "expense-fixed-rent", date: "2026-02-28", description: undefined, createdAt: "2026-02-28T09:00:00.000Z", updatedAt: "2026-02-28T09:00:00.000Z", expenseType: "fixed" });

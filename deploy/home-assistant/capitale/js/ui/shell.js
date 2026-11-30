@@ -2,22 +2,22 @@ import { STORE } from "../db/schema.js";
 import { formatCivilDate, todayCivilDate } from "../domain/date.js";
 import { formatEuro, parseEuroToCents } from "../domain/money.js";
 import { assertPosition } from "../domain/validation.js";
-import { assertMovement } from "../domain/validation.js";
+import { assertMovement, assertPlannedMovement, assertRecurringPlannedMovement } from "../domain/validation.js";
 import { calculateInvestmentHistory, calculateInvestmentPerformance, calculateWealthAllocation, calculateWealthHistory, calculateWealthSummary, calculateWealthVariation, WEALTH_TYPE_LABELS } from "../domain/wealth.js";
-import { calculateMonthlyHistory, calculateMonthlySummary } from "../domain/movements.js";
+import { calculateMonthlyHistory, calculateMonthlySummary, calculatePlannedMonthlySummary } from "../domain/movements.js";
 import { createBackup, restoreBackup, validateBackup } from "../backup/backup.js";
 import { decryptBackup, encryptBackup } from "../backup/crypto.js";
-import { movementsCsv, positionsCsv } from "../backup/csv.js";
+import { movementsCsv, plannedMovementsCsv, positionsCsv } from "../backup/csv.js";
 import { createPinRecord, verifyPin } from "../security/pin.js";
 
 const NAV_ITEMS = [["home", "⌂", "Home"], ["wealth", "◫", "Patrimonio"], ["movements", "⇅", "Movimenti"], ["analysis", "◔", "Analisi"]];
 
 export function renderShell(root, { database }) {
   if (!database) return renderFatalError(root, new Error("Non è possibile inizializzare l’archivio locale su questo dispositivo."));
-  const state = { current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", database };
+  const state = { current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], plannedMovements: [], recurringPlannedMovements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingPlannedMovementId: null, editingRecurringTemplateId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, addingPlannedMovement: false, movementsTab: "registered", bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, recurringPlannedPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", database };
   const render = () => root.replaceChildren(createApp(state, render));
-  state.refreshPositions = async () => { [state.positions, state.snapshots, state.snapshotItems, state.movements, state.categories, state.settings] = await Promise.all([database.getAll(STORE.positions), database.getAll(STORE.snapshots), database.getAll(STORE.snapshotItems), database.getAll(STORE.movements), database.getAll(STORE.categories), database.getAll(STORE.settings)]); render(); };
-  state.initialize = async () => { state.pinRecord = await database.get(STORE.security, "pin"); state.locked = Boolean(state.pinRecord); state.ready = true; await state.refreshPositions(); };
+  state.refreshPositions = async () => { [state.positions, state.snapshots, state.snapshotItems, state.movements, state.plannedMovements, state.recurringPlannedMovements, state.categories, state.settings] = await Promise.all([database.getAll(STORE.positions), database.getAll(STORE.snapshots), database.getAll(STORE.snapshotItems), database.getAll(STORE.movements), database.getAll(STORE.plannedMovements), database.getAll(STORE.recurringPlannedMovements), database.getAll(STORE.categories), database.getAll(STORE.settings)]); render(); };
+  state.initialize = async () => { await database.materializeRecurringPlannedMovements({ month: state.selectedMonth, createId }); state.pinRecord = await database.get(STORE.security, "pin"); state.locked = Boolean(state.pinRecord); state.ready = true; await state.refreshPositions(); };
   document.addEventListener("visibilitychange", () => { if (document.hidden && state.pinRecord) { state.locked = true; render(); } });
   render(); state.initialize().catch((error) => renderFatalError(root, error));
 }
@@ -66,6 +66,7 @@ function homeView(state, render) {
   const fragment = document.createDocumentFragment();
   const summary = calculateWealthSummary(state.positions);
   const monthly = calculateMonthlySummary(state.movements, todayCivilDate().slice(0, 7));
+  const planned = calculatePlannedMonthlySummary(state.plannedMovements, todayCivilDate().slice(0, 7));
   const latestSnapshot = [...state.snapshots].sort((left, right) => `${right.effectiveDate}${right.createdAt}`.localeCompare(`${left.effectiveDate}${left.createdAt}`))[0];
   const allHistory = calculateWealthHistory(state.snapshots, state.snapshotItems);
   const history = filterWealthHistory(allHistory, state.homeWealthRange);
@@ -74,6 +75,7 @@ function homeView(state, render) {
   intro.append(element("h1", "page-title", "Panoramica"), element("p", "subtitle", "Il tuo spazio finanziario, senza dati dimostrativi."));
   const wealth = element("section", "hero-card");
   wealth.append(element("p", "card-label", "Patrimonio totale"), element("strong", "hero-value", hidden(state, latestSnapshot ? formatEuro(summary.totalCents) : "Non ancora rilevato")), element("p", "hint", latestSnapshot ? `Ultima fotografia: ${formatCivilDate(latestSnapshot.effectiveDate)}` : "Aggiungi una posizione per iniziare a tracciare il patrimonio."));
+  wealth.append(element("p", "planned-detail", `Patrimonio previsto · ${hidden(state, formatEuro(summary.totalCents + planned.netCents))}`));
   if (variation) wealth.append(element("p", "metric-detail", `${variation.differenceCents >= 0 ? "+" : "−"}${hidden(state, formatEuro(Math.abs(variation.differenceCents)))} dalla fotografia del ${formatCivilDate(variation.referenceDate)}${variation.percent == null ? " · percentuale non disponibile" : ` · ${variation.percent >= 0 ? "+" : ""}${variation.percent.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`}`));
   if (allHistory.length) wealth.append(homeWealthChart(state, render, history));
   const quick = element("div", "two-column");
@@ -264,25 +266,34 @@ function bulkWealthForm(state, render) {
   return form;
 }
 function movementsView(state, render) {
-  const month = state.selectedMonth; const summary = calculateMonthlySummary(state.movements, month);
+  const month = state.selectedMonth; const registeredSummary = calculateMonthlySummary(state.movements, month); const plannedSummary = calculatePlannedMonthlySummary(state.plannedMovements, month); const isPlanned = state.movementsTab === "planned"; const summary = isPlanned ? plannedSummary : registeredSummary;
   const fragment = document.createDocumentFragment();
-  fragment.append(element("h1", "page-title", "Movimenti mensili"), monthSelector(state, render), element("p", "subtitle", "Totali registrati del mese selezionato."));
+  fragment.append(element("h1", "page-title", "Movimenti mensili"), monthSelector(state, render), movementTabs(state, render), element("p", "subtitle", isPlanned ? "Previsioni del mese selezionato, separate dai registrati." : "Totali registrati del mese selezionato."));
   const totals = element("section", "movement-totals section-card");
-  totals.append(metricCard("Entrate", hidden(state, formatEuro(summary.incomeCents)), ""), metricCard("Uscite", hidden(state, formatEuro(summary.expenseCents)), ""), metricCard("Bilancio", hidden(state, formatEuro(summary.balanceCents)), ""));
-  const add = button("Nuovo movimento", "Nuovo movimento", "primary-button"); add.addEventListener("click", () => { state.addingMovement = true; render(); });
+  totals.append(metricCard(isPlanned ? "Entrate previste" : "Entrate", hidden(state, formatEuro(summary.incomeCents)), ""), metricCard(isPlanned ? "Uscite previste" : "Uscite", hidden(state, formatEuro(summary.expenseCents)), ""), metricCard(isPlanned ? "Netto previsto" : "Bilancio", hidden(state, formatEuro(isPlanned ? summary.netCents : summary.balanceCents)), ""));
+  if (isPlanned) totals.classList.add("planned-totals");
+  const add = button(isPlanned ? "Nuovo previsto" : "Nuovo movimento", isPlanned ? "Nuovo movimento previsto" : "Nuovo movimento", "primary-button"); add.addEventListener("click", () => { if (isPlanned) state.addingPlannedMovement = true; else state.addingMovement = true; render(); });
   fragment.append(totals, add);
-  const list = element("section", "position-list"); list.append(element("h2", "setting-title", "Registrati questo mese"));
-  if (!summary.movements.length) list.append(element("p", "empty-copy", "Nessun movimento registrato."));
+  const list = element("section", "position-list"); list.append(element("h2", "setting-title", isPlanned ? "Previsti questo mese" : "Registrati questo mese"));
+  if (!summary.movements.length) list.append(element("p", "empty-copy", isPlanned ? "Nessun movimento previsto." : "Nessun movimento registrato."));
   for (const movement of [...summary.movements].sort((left, right) => right.date.localeCompare(left.date))) {
     const row = element("article", "position-row"); const copy = element("div"); const category = state.categories.find((item) => item.id === movement.categoryId);
     copy.append(element("strong", "position-name", category?.name ?? "Categoria archiviata"), element("p", "metric-detail", movement.date));
     const actions = element("div", "position-actions");
-    const edit = button("✎", `Modifica movimento ${category?.name ?? ""}`, "action-button"); edit.addEventListener("click", () => { state.editingMovementId = movement.id; render(); });
-    const remove = button("⌫", `Cancella movimento ${category?.name ?? ""}`, "action-button danger-button"); remove.addEventListener("click", async () => { if (!window.confirm("Cancellare definitivamente questo movimento?")) return; await state.database.delete(STORE.movements, movement.id); if (state.editingMovementId === movement.id) state.editingMovementId = null; await state.refreshPositions(); });
-    actions.append(element("strong", `position-value ${movement.kind === "expense" ? "negative" : "positive"}`, `${movement.kind === "expense" ? "−" : "+"}${hidden(state, formatEuro(movement.amountCents))}`), edit, remove); row.append(copy, actions); list.append(row);
-    if (state.editingMovementId === movement.id) list.append(movementForm(state, render, movement));
+    const edit = button("✎", `Modifica movimento ${category?.name ?? ""}`, "action-button"); edit.addEventListener("click", () => { if (isPlanned) state.editingPlannedMovementId = movement.id; else state.editingMovementId = movement.id; render(); });
+    const remove = button("⌫", `Cancella movimento ${category?.name ?? ""}`, "action-button danger-button"); remove.addEventListener("click", async () => { if (!window.confirm(`Cancellare definitivamente ${isPlanned ? "questo previsto" : "questo movimento"}?`)) return; await state.database.delete(isPlanned ? STORE.plannedMovements : STORE.movements, movement.id); if (isPlanned) state.editingPlannedMovementId = null; else state.editingMovementId = null; await state.refreshPositions(); });
+    actions.append(element("strong", `position-value ${movement.kind === "expense" ? "negative" : "positive"}`, `${movement.kind === "expense" ? "−" : "+"}${hidden(state, formatEuro(movement.amountCents))}`), edit);
+    if (isPlanned) { const register = button("✓", "Registra movimento previsto", "action-button"); register.addEventListener("click", async () => { if (!window.confirm("Registrare questo movimento? Sarà rimosso soltanto dalla lista dei previsti.")) return; await state.database.registerPlannedMovement({ plannedId: movement.id, movementId: createId() }); await state.refreshPositions(); }); actions.append(register); if (movement.recurringTemplateId) { const recurrence = button("↻", "Modifica ricorrenza", "action-button"); recurrence.addEventListener("click", () => { state.current = "settings"; state.recurringPlannedPanel = true; state.editingRecurringTemplateId = movement.recurringTemplateId; render(); }); actions.append(recurrence); } }
+    actions.append(remove); row.append(copy, actions); list.append(row);
+    if ((!isPlanned && state.editingMovementId === movement.id) || (isPlanned && state.editingPlannedMovementId === movement.id)) list.append(movementForm(state, render, movement, { planned: isPlanned }));
   }
-  fragment.append(list); if (state.addingMovement) fragment.append(modal("Nuovo movimento", movementForm(state, render, null), () => { state.addingMovement = false; render(); })); return fragment;
+  fragment.append(list); if (state.addingMovement) fragment.append(modal("Nuovo movimento", movementForm(state, render, null), () => { state.addingMovement = false; render(); })); if (state.addingPlannedMovement) fragment.append(modal("Nuovo previsto", movementForm(state, render, null, { planned: true }), () => { state.addingPlannedMovement = false; render(); })); return fragment;
+}
+
+function movementTabs(state, render) {
+  const tabs = element("div", "movement-tabs"); tabs.setAttribute("role", "tablist");
+  for (const [id, label] of [["registered", "Registrati"], ["planned", "Previsti"]]) { const tab = button(label, `Mostra movimenti ${label.toLowerCase()}`, `movement-tab${state.movementsTab === id ? " is-active" : ""}`); tab.setAttribute("role", "tab"); tab.setAttribute("aria-selected", String(state.movementsTab === id)); tab.addEventListener("click", () => { state.movementsTab = id; render(); }); tabs.append(tab); }
+  return tabs;
 }
 
 function monthSelector(state, render) {
@@ -290,8 +301,8 @@ function monthSelector(state, render) {
   previous.addEventListener("click", () => { state.selectedMonth = shiftMonth(state.selectedMonth, -1); render(); }); next.addEventListener("click", () => { state.selectedMonth = shiftMonth(state.selectedMonth, 1); render(); }); selector.append(previous, label, next); return selector;
 }
 
-function movementForm(state, render, editing = null) {
-  const form = element("form", "position-form"); form.append(element("h2", "setting-title", editing ? "Modifica movimento" : "Nuovo movimento"));
+function movementForm(state, render, editing = null, { planned = false } = {}) {
+  const form = element("form", "position-form"); form.append(element("h2", "setting-title", editing ? `Modifica ${planned ? "previsto" : "movimento"}` : `Nuovo ${planned ? "previsto" : "movimento"}`));
   const kind = selectField("Tipo", "kind", [["expense", "Uscita"], ["income", "Entrata"]]); const expenseType = selectField("Tipologia di spesa", "expenseType", [["fixed", "Fissa"], ["variable", "Variabile"], ["extraordinary", "Straordinaria"]]); const category = selectField("Categoria", "category", []);
   const amount = inputField("Importo (€)", "amount", "text", "0,00"); amount.input.inputMode = "decimal"; const date = inputField("Data", "date", "date", ""); date.input.value = todayCivilDate(); const description = inputField("Descrizione (facoltativa)", "description", "text", ""); description.input.required = false;
   const error = element("p", "form-error"); error.setAttribute("role", "alert"); const submit = button(editing ? "Salva modifiche" : "Salva movimento", editing ? "Salva modifiche" : "Salva movimento", "primary-button"); submit.type = "submit";
@@ -299,8 +310,8 @@ function movementForm(state, render, editing = null) {
   kind.input.addEventListener("change", updateCategories); expenseType.input.addEventListener("change", updateCategories);
   if (editing) { kind.input.value = editing.kind; expenseType.input.value = editing.expenseType ?? "fixed"; amount.input.value = String(editing.amountCents / 100).replace(".", ","); date.input.value = editing.date; description.input.value = editing.description ?? ""; }
   updateCategories(); if (editing) category.input.value = editing.categoryId;
-  const formActions = element("div", "form-actions"); if (editing) { const cancel = button("Annulla", "Annulla modifica", "secondary-button"); cancel.addEventListener("click", () => { state.editingMovementId = null; render(); }); formActions.append(cancel); } formActions.append(submit); form.append(kind.wrapper, expenseType.wrapper, category.wrapper, amount.wrapper, date.wrapper, description.wrapper, error, formActions);
-  form.addEventListener("submit", async (event) => { event.preventDefault(); error.textContent = ""; submit.disabled = true; try { const now = new Date().toISOString(); const movement = { id: editing?.id ?? createId(), kind: kind.input.value, amountCents: parseEuroToCents(amount.input.value), categoryId: category.input.value, date: date.input.value, description: description.input.value.trim() || undefined, createdAt: editing?.createdAt ?? now, updatedAt: now }; if (movement.kind === "expense") movement.expenseType = expenseType.input.value; assertMovement(movement); await state.database.put(STORE.movements, movement); state.editingMovementId = null; state.addingMovement = false; form.reset(); date.input.value = todayCivilDate(); updateCategories(); await state.refreshPositions(); } catch (exception) { error.textContent = exception.message || "Non è stato possibile salvare il movimento."; submit.disabled = false; } });
+  const formActions = element("div", "form-actions"); if (editing) { const cancel = button("Annulla", "Annulla modifica", "secondary-button"); cancel.addEventListener("click", () => { if (planned) state.editingPlannedMovementId = null; else state.editingMovementId = null; render(); }); formActions.append(cancel); } formActions.append(submit); form.append(kind.wrapper, expenseType.wrapper, category.wrapper, amount.wrapper, date.wrapper, description.wrapper, error, formActions);
+  form.addEventListener("submit", async (event) => { event.preventDefault(); error.textContent = ""; submit.disabled = true; try { const now = new Date().toISOString(); const movement = { id: editing?.id ?? createId(), kind: kind.input.value, amountCents: parseEuroToCents(amount.input.value), categoryId: category.input.value, date: date.input.value, description: description.input.value.trim() || undefined, createdAt: editing?.createdAt ?? now, updatedAt: now }; if (editing?.recurringTemplateId) Object.assign(movement, { recurringTemplateId: editing.recurringTemplateId, recurrenceMonth: editing.recurrenceMonth, occurrenceKey: editing.occurrenceKey }); if (movement.kind === "expense") movement.expenseType = expenseType.input.value; if (planned) assertPlannedMovement(movement); else assertMovement(movement); await state.database.put(planned ? STORE.plannedMovements : STORE.movements, movement); state.editingMovementId = null; state.editingPlannedMovementId = null; state.addingMovement = false; state.addingPlannedMovement = false; await state.refreshPositions(); } catch (exception) { error.textContent = exception.message || "Non è stato possibile salvare il movimento."; submit.disabled = false; } });
   return form;
 }
 function analysisView(state, render) {
@@ -426,20 +437,52 @@ function pendingView(title, copy, note) {
 function settingsView(state, render) {
   const section = element("section", "settings-list");
   section.append(element("h1", "page-title", "Impostazioni"), element("p", "subtitle", "Configurazione locale di Capitale."));
-  for (const [title, description, availability] of [["Categorie", "Personalizza le sottocategorie dei movimenti.", "Locale"], ["Privacy e PIN", "Oscuramento importi e blocco locale facoltativo.", "Locale"], ["Backup e ripristino", "Esporta e recupera i dati dal dispositivo.", "Locale"]]) {
+  for (const [title, description, availability] of [["Categorie", "Personalizza le sottocategorie dei movimenti.", "Locale"], ["Movimenti previsti ricorrenti", "Crea le previsioni ricorrenti del solo mese corrente.", "Locale"], ["Privacy e PIN", "Oscuramento importi e blocco locale facoltativo.", "Locale"], ["Backup e ripristino", "Esporta e recupera i dati dal dispositivo.", "Locale"]]) {
     const row = element("article", "setting-row"); const copy = element("div");
     copy.append(element("h2", "setting-title", title), element("p", "setting-description", description));
     row.append(copy, element("span", "availability", availability)); section.append(row);
   }
   const categories = button("Gestisci categorie", "Gestisci categorie", "primary-button"); categories.addEventListener("click", () => { state.categoriesPanel = true; render(); }); section.append(categories);
+  const recurring = button("Gestisci ricorrenze previste", "Gestisci movimenti previsti ricorrenti", "secondary-button"); recurring.addEventListener("click", () => { state.recurringPlannedPanel = true; render(); }); section.append(recurring);
   const backup = button("Backup e ripristino", "Apri backup e ripristino", "secondary-button"); backup.addEventListener("click", () => { state.backupPanel = true; render(); }); section.append(backup);
   const privacy = button(state.pinRecord ? "Gestisci PIN" : "Attiva PIN", state.pinRecord ? "Gestisci PIN" : "Attiva PIN", "secondary-button"); privacy.addEventListener("click", () => { state.pinPanel = true; render(); }); section.append(privacy);
   const erase = button("Cancella tutti i dati", "Cancella tutti i dati", "delete-button"); erase.addEventListener("click", () => { state.erasePanel = true; state.eraseConfirmed = false; render(); }); section.append(erase);
   if (state.categoriesPanel) section.append(modal("Categorie", categoriesPanel(state, render), () => { state.categoriesPanel = false; render(); }));
+  if (state.recurringPlannedPanel) section.append(modal("Movimenti previsti ricorrenti", recurringPlannedPanel(state, render), () => { state.recurringPlannedPanel = false; state.editingRecurringTemplateId = null; render(); }));
   if (state.backupPanel) section.append(modal("Backup e ripristino", backupPanel(state, render), () => { state.backupPanel = false; state.pendingRestore = null; render(); }));
   if (state.erasePanel) section.append(modal("Cancella tutti i dati", erasePanel(state, render), () => { state.erasePanel = false; state.eraseConfirmed = false; render(); }));
   if (state.pinPanel) section.append(modal("Privacy e PIN", pinPanel(state, render), () => { state.pinPanel = false; render(); }));
   return section;
+}
+
+function recurringPlannedPanel(state, render) {
+  const panel = element("section", "backup-panel");
+  const editing = state.recurringPlannedMovements.find((item) => item.id === state.editingRecurringTemplateId) ?? null;
+  panel.append(element("p", "empty-copy", "Le ricorrenze creano un previsto solo quando apri l’app nel mese corrente. Non generano mesi futuri."), recurringTemplateForm(state, render, editing));
+  const list = element("section", "position-list");
+  for (const template of [...state.recurringPlannedMovements].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    const category = state.categories.find((item) => item.id === template.categoryId);
+    const row = element("article", "position-row"); const copy = element("div"); const actions = element("div", "position-actions");
+    copy.append(element("strong", "position-name", category?.name ?? "Categoria archiviata"), element("p", "metric-detail", `${template.kind === "income" ? "Entrata" : "Uscita"} · giorno ${template.dayOfMonth} · ${template.active ? "Attiva" : "Disattivata"}`));
+    const edit = button("✎", "Modifica ricorrenza", "action-button"); edit.addEventListener("click", () => { state.editingRecurringTemplateId = template.id; render(); });
+    const toggle = button(template.active ? "Ⅱ" : "▶", template.active ? "Disattiva ricorrenza" : "Attiva ricorrenza", "action-button"); toggle.addEventListener("click", async () => { await state.database.put(STORE.recurringPlannedMovements, { ...template, active: !template.active, updatedAt: new Date().toISOString() }); await state.refreshPositions(); });
+    const remove = button("⌫", "Elimina ricorrenza", "action-button danger-button"); remove.addEventListener("click", async () => { if (!window.confirm("Eliminare questa ricorrenza? I previsti già creati resteranno disponibili.")) return; await state.database.delete(STORE.recurringPlannedMovements, template.id); if (state.editingRecurringTemplateId === template.id) state.editingRecurringTemplateId = null; await state.refreshPositions(); });
+    actions.append(edit, toggle, remove); row.append(copy, actions); list.append(row);
+  }
+  if (!state.recurringPlannedMovements.length) list.append(element("p", "empty-copy", "Nessuna ricorrenza prevista."));
+  panel.append(list); return panel;
+}
+
+function recurringTemplateForm(state, render, editing = null) {
+  const form = element("form", "position-form"); form.append(element("h2", "setting-title", editing ? "Modifica ricorrenza" : "Nuova ricorrenza"));
+  const kind = selectField("Tipo", "recurring-kind", [["expense", "Uscita"], ["income", "Entrata"]]); const expenseType = selectField("Tipologia di spesa", "recurring-expense-type", [["fixed", "Fissa"], ["variable", "Variabile"], ["extraordinary", "Straordinaria"]]); const category = selectField("Categoria", "recurring-category", []); const amount = inputField("Importo (€)", "recurring-amount", "text", "0,00"); amount.input.inputMode = "decimal"; const day = inputField("Giorno del mese", "recurring-day", "number", "1"); day.input.min = "1"; day.input.max = "31"; day.input.inputMode = "numeric"; const description = inputField("Descrizione (facoltativa)", "recurring-description", "text", ""); description.input.required = false; const active = document.createElement("input"); active.type = "checkbox"; active.checked = editing?.active ?? true; const activeLabel = element("label", "field-label", "Ricorrenza attiva"); activeLabel.htmlFor = "recurring-active"; active.id = "recurring-active"; const error = element("p", "form-error"); const save = button(editing ? "Salva ricorrenza" : "Crea ricorrenza", "Salva ricorrenza", "primary-button"); save.type = "submit";
+  const updateCategories = () => { const isExpense = kind.input.value === "expense"; expenseType.wrapper.hidden = !isExpense; category.input.replaceChildren(); for (const item of state.categories.filter((item) => !item.archived && item.kind === kind.input.value && (!isExpense || item.expenseType === expenseType.input.value))) { const option = document.createElement("option"); option.value = item.id; option.textContent = item.name; category.input.append(option); } };
+  kind.input.addEventListener("change", updateCategories); expenseType.input.addEventListener("change", updateCategories);
+  if (editing) { kind.input.value = editing.kind; expenseType.input.value = editing.expenseType ?? "fixed"; amount.input.value = String(editing.amountCents / 100).replace(".", ","); day.input.value = String(editing.dayOfMonth); description.input.value = editing.description ?? ""; }
+  updateCategories(); if (editing) category.input.value = editing.categoryId;
+  form.append(kind.wrapper, expenseType.wrapper, category.wrapper, amount.wrapper, day.wrapper, description.wrapper, activeLabel, active, error, save);
+  form.addEventListener("submit", async (event) => { event.preventDefault(); error.textContent = ""; save.disabled = true; try { const now = new Date().toISOString(); const template = { id: editing?.id ?? createId(), kind: kind.input.value, amountCents: parseEuroToCents(amount.input.value), categoryId: category.input.value, dayOfMonth: Number(day.input.value), startsOn: editing?.startsOn ?? todayCivilDate(), active: active.checked, description: description.input.value.trim() || undefined, createdAt: editing?.createdAt ?? now, updatedAt: now }; if (template.kind === "expense") template.expenseType = expenseType.input.value; assertRecurringPlannedMovement(template); await state.database.put(STORE.recurringPlannedMovements, template); if (!editing && template.active) await state.database.materializeRecurringPlannedMovements({ month: todayCivilDate().slice(0, 7), createId }); state.editingRecurringTemplateId = null; await state.refreshPositions(); } catch (exception) { error.textContent = exception.message || "Non è stato possibile salvare la ricorrenza."; save.disabled = false; } });
+  return form;
 }
 
 function erasePanel(state, render) {
@@ -475,12 +518,12 @@ function categoriesPanel(state, render) {
 function pinPanel(state, render) { const panel = element("section", "backup-panel"); panel.append(element("p", "empty-copy", "Il PIN blocca l’interfaccia, ma non cifra il database locale né i backup.")); if (state.pinRecord) { const disable = button("Disattiva PIN", "Disattiva PIN", "delete-button"); disable.addEventListener("click", async () => { if (!window.confirm("Disattivare il PIN?")) return; await state.database.delete(STORE.security, "pin"); state.pinRecord = null; state.pinPanel = false; render(); }); panel.append(disable); return panel; } const pin = inputField("Nuovo PIN", "new-pin", "password", "4–8 cifre"); pin.input.inputMode = "numeric"; const confirm = inputField("Conferma PIN", "confirm-pin", "password", "Ripeti il PIN"); confirm.input.inputMode = "numeric"; const error = element("p", "form-error"); const save = button("Attiva PIN", "Attiva PIN", "primary-button"); save.addEventListener("click", async () => { try { if (pin.input.value !== confirm.input.value) throw new Error("I PIN non coincidono."); state.pinRecord = await createPinRecord(pin.input.value); await state.database.put(STORE.security, state.pinRecord); state.pinPanel = false; render(); } catch (exception) { error.textContent = exception.message; } }); panel.append(pin.wrapper, confirm.wrapper, error, save); return panel; }
 
 function backupPanel(state, render) {
-  const panel = element("section", "backup-panel"); const standard = button("Scarica backup JSON", "Scarica backup JSON", "primary-button"); const password = inputField("Password per backup cifrato o ripristino", "backup-password", "password", "Almeno 8 caratteri se cifrato"); password.input.required = false; const encrypted = button("Scarica backup cifrato", "Scarica backup cifrato", "secondary-button"); const csvMovements = button("Esporta movimenti CSV", "Esporta movimenti CSV", "secondary-button"); const csvPositions = button("Esporta patrimonio CSV", "Esporta patrimonio CSV", "secondary-button"); const file = inputField("File di backup", "backup-file", "file", ""); file.input.accept = ".json,application/json"; const load = button("Verifica file per ripristino", "Verifica file per ripristino", "secondary-button"); const status = element("p", "form-error");
+  const panel = element("section", "backup-panel"); const standard = button("Scarica backup JSON", "Scarica backup JSON", "primary-button"); const password = inputField("Password per backup cifrato o ripristino", "backup-password", "password", "Almeno 8 caratteri se cifrato"); password.input.required = false; const encrypted = button("Scarica backup cifrato", "Scarica backup cifrato", "secondary-button"); const csvMovements = button("Esporta movimenti CSV", "Esporta movimenti CSV", "secondary-button"); const csvPlannedMovements = button("Esporta previsti CSV", "Esporta movimenti previsti CSV", "secondary-button"); const csvPositions = button("Esporta patrimonio CSV", "Esporta patrimonio CSV", "secondary-button"); const file = inputField("File di backup", "backup-file", "file", ""); file.input.accept = ".json,application/json"; const load = button("Verifica file per ripristino", "Verifica file per ripristino", "secondary-button"); const status = element("p", "form-error");
   standard.addEventListener("click", async () => { try { downloadJson(await createBackup(state.database), backupFilename()); await markBackupPrepared(state); status.textContent = "Backup JSON preparato per il download."; } catch (error) { status.textContent = error.message; } });
   encrypted.addEventListener("click", async () => { try { encrypted.disabled = true; downloadJson(await encryptBackup(await createBackup(state.database), password.input.value), backupFilename(true)); await markBackupPrepared(state); status.textContent = "Backup cifrato preparato per il download."; } catch (error) { status.textContent = error.message; } finally { encrypted.disabled = false; } });
-  csvMovements.addEventListener("click", () => downloadText(movementsCsv(state.movements, state.categories), "Capitale_movimenti.csv", "text/csv;charset=utf-8")); csvPositions.addEventListener("click", () => downloadText(positionsCsv(state.positions), "Capitale_patrimonio.csv", "text/csv;charset=utf-8"));
+  csvMovements.addEventListener("click", () => downloadText(movementsCsv(state.movements, state.categories), "Capitale_movimenti.csv", "text/csv;charset=utf-8")); csvPlannedMovements.addEventListener("click", () => downloadText(plannedMovementsCsv(state.plannedMovements, state.categories), "Capitale_previsti.csv", "text/csv;charset=utf-8")); csvPositions.addEventListener("click", () => downloadText(positionsCsv(state.positions), "Capitale_patrimonio.csv", "text/csv;charset=utf-8"));
   load.addEventListener("click", async () => { try { const selected = file.input.files?.[0]; if (!selected) throw new Error("Seleziona prima un file di backup."); const parsed = JSON.parse(await selected.text()); state.pendingRestore = parsed.format === "capitale-encrypted-backup" ? await decryptBackup(parsed, password.input.value) : validateBackup(parsed); render(); } catch (error) { status.textContent = error.message || "File di backup non valido."; } });
-  panel.append(element("p", "empty-copy", "Il backup standard contiene dati finanziari leggibili. Quello cifrato richiede la password per il ripristino."), standard, password.wrapper, encrypted, csvMovements, csvPositions, file.wrapper, load);
+  panel.append(element("p", "empty-copy", "Il backup standard contiene dati finanziari leggibili. Quello cifrato richiede la password per il ripristino."), standard, password.wrapper, encrypted, csvMovements, csvPlannedMovements, csvPositions, file.wrapper, load);
   if (state.pendingRestore) { const counts = Object.entries(state.pendingRestore.data).map(([store, records]) => `${store}: ${records.length}`).join(" · "); const restore = button("Conferma ripristino completo", "Conferma ripristino completo", "delete-button"); restore.addEventListener("click", async () => { if (!window.confirm("Sicuro di voler sostituire tutti i dati locali con questo backup?")) return; await restoreBackup(state.database, state.pendingRestore); state.pendingRestore = null; state.backupPanel = false; await state.refreshPositions(); }); panel.append(element("p", "feature-note", `Backup verificato — ${counts}`), restore); }
   panel.append(status); return panel;
 }

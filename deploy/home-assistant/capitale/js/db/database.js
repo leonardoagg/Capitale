@@ -1,4 +1,7 @@
-import { DB_NAME, DB_VERSION, STORE, createSchema, defaultCategories } from "./schema.js";
+import { DB_NAME, DB_VERSION, STORE, createSchema, defaultCategories, upgradeSchema } from "./schema.js";
+import { assertMovement, assertPlannedMovement } from "../domain/validation.js";
+import { plannedInstanceFromTemplate } from "../domain/movements.js";
+import { todayCivilDate } from "../domain/date.js";
 
 export class DatabaseError extends Error {
   constructor(message, cause) { super(message, { cause }); this.name = "DatabaseError"; }
@@ -12,6 +15,7 @@ export class CapitaleDatabase {
     const request = indexedDB.open(databaseName, DB_VERSION);
     request.onupgradeneeded = (event) => {
       if (event.oldVersion === 0) createSchema(request.result, request.transaction);
+      else upgradeSchema(request.result, event.oldVersion);
     };
     const database = await requestToPromise(request, "Impossibile aprire il database locale.");
     database.onversionchange = () => database.close();
@@ -126,7 +130,7 @@ export class CapitaleDatabase {
   }
 
   async clearAllFinancialData() {
-    return this.#run([STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements], "readwrite", (stores) =>
+    return this.#run([STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements, STORE.plannedMovements, STORE.recurringPlannedMovements], "readwrite", (stores) =>
       Promise.all(stores.map((store) => requestToPromise(store.clear(), "Pulizia locale non riuscita."))));
   }
 
@@ -136,13 +140,13 @@ export class CapitaleDatabase {
   }
 
   async exportData() {
-    const stores = [STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements, STORE.categories, STORE.settings];
+    const stores = [STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements, STORE.plannedMovements, STORE.recurringPlannedMovements, STORE.categories, STORE.settings];
     const entries = await Promise.all(stores.map(async (store) => [store, await this.getAll(store)]));
     return Object.fromEntries(entries);
   }
 
   async replaceExportedData(data) {
-    const stores = [STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements, STORE.categories, STORE.settings];
+    const stores = [STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements, STORE.plannedMovements, STORE.recurringPlannedMovements, STORE.categories, STORE.settings];
     let transaction;
     try { transaction = this.#db.transaction(stores, "readwrite"); } catch (error) { throw new DatabaseError("Ripristino locale non disponibile.", error); }
     const completion = transactionDone(transaction);
@@ -153,6 +157,72 @@ export class CapitaleDatabase {
     } catch (error) {
       try { transaction.abort(); } catch { /* already complete */ }
       throw error instanceof DatabaseError ? error : new DatabaseError("Ripristino locale non riuscito.", error);
+    }
+  }
+
+  async materializeRecurringPlannedMovements({ month, now = new Date().toISOString(), createId }) {
+    if (!/^\d{4}-\d{2}$/.test(month) || typeof createId !== "function") throw new TypeError("Mese o generatore identificatori non valido.");
+    if (month !== todayCivilDate(new Date(now)).slice(0, 7)) return [];
+    const names = [STORE.plannedMovements, STORE.recurringPlannedMovements];
+    const transaction = this.#db.transaction(names, "readwrite");
+    const completion = transactionDone(transaction);
+    const created = [];
+    try {
+      const plannedStore = transaction.objectStore(STORE.plannedMovements);
+      const templateStore = transaction.objectStore(STORE.recurringPlannedMovements);
+      const request = templateStore.getAll();
+      request.onsuccess = () => {
+        try {
+          for (const template of request.result) {
+            if (!template.active || template.startsOn.slice(0, 7) > month) continue;
+            const occurrenceKey = `${template.id}:${month}`;
+            const lookup = plannedStore.index("by-occurrence").get(occurrenceKey);
+            lookup.onsuccess = () => {
+              if (lookup.result) return;
+              const planned = plannedInstanceFromTemplate(template, month, { id: createId(), now, occurrenceKey });
+              assertPlannedMovement(planned);
+              plannedStore.add(planned);
+              created.push(planned);
+            };
+            lookup.onerror = () => transaction.abort();
+          }
+        } catch { transaction.abort(); }
+      };
+      request.onerror = () => transaction.abort();
+      await completion;
+      return created;
+    } catch (error) {
+      try { transaction.abort(); } catch { /* complete */ }
+      throw error instanceof DatabaseError ? error : new DatabaseError("Generazione movimenti previsti non riuscita.", error);
+    }
+  }
+
+  async registerPlannedMovement({ plannedId, movementId, now = new Date().toISOString() }) {
+    if (typeof plannedId !== "string" || !plannedId || typeof movementId !== "string" || !movementId) throw new TypeError("Identificatore movimento non valido.");
+    const transaction = this.#db.transaction([STORE.plannedMovements, STORE.movements], "readwrite");
+    const completion = transactionDone(transaction);
+    try {
+      const plannedStore = transaction.objectStore(STORE.plannedMovements);
+      const movementStore = transaction.objectStore(STORE.movements);
+      const request = plannedStore.get(plannedId);
+      request.onsuccess = () => {
+        try {
+          const planned = request.result;
+          if (!planned) throw new TypeError("Movimento previsto non trovato.");
+          assertPlannedMovement(planned);
+          const movement = { id: movementId, kind: planned.kind, amountCents: planned.amountCents, categoryId: planned.categoryId, date: planned.date, description: planned.description, createdAt: now, updatedAt: now };
+          if (planned.kind === "expense") movement.expenseType = planned.expenseType;
+          assertMovement(movement);
+          const add = movementStore.add(movement);
+          add.onsuccess = () => plannedStore.delete(plannedId);
+          add.onerror = () => transaction.abort();
+        } catch { transaction.abort(); }
+      };
+      request.onerror = () => transaction.abort();
+      await completion;
+    } catch (error) {
+      try { transaction.abort(); } catch { /* complete */ }
+      throw error instanceof DatabaseError ? error : new DatabaseError("Registrazione del movimento previsto non riuscita.", error);
     }
   }
 

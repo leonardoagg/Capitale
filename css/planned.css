@@ -1,0 +1,37 @@
+.planned-totals {
+  border-color: #765d35;
+  background: #2d271c;
+}
+
+.planned-totals .card-label,
+.planned-detail { color: var(--info); }
+
+.planned-detail {
+  margin: 4px 0 0;
+  font-size: .86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.movement-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.movement-tab {
+  min-height: 42px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.movement-tab.is-active { background: var(--card-raised); color: var(--text); }
+.movement-tab:focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }

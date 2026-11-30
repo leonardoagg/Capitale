@@ -12,4 +12,6 @@ test("la fixture demo è sintetica, completa e riutilizzabile nei test", () => {
   assert.equal(calculateWealthSummary(data[STORE.positions]).totalCents, 4298750);
   assert.equal(calculateMonthlySummary(data[STORE.movements], "2026-11").incomeCents, 261540);
   assert.equal(calculateMonthlySummary(data[STORE.movements], "2026-11").expenseCents, 171440);
+  assert.equal(data[STORE.plannedMovements].length, 4);
+  assert.equal(data[STORE.recurringPlannedMovements].length, 3);
 });

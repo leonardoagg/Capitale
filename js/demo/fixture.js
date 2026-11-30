@@ -18,6 +18,26 @@ const movements = [
   ["income-salary", "income", 260000, "2026-11-01", null, "Stipendio"], ["expense-fixed-rent", "expense", 78000, "2026-11-02", "fixed", "Affitto"], ["expense-fixed-bills", "expense", 12600, "2026-11-05", "fixed", "Utenze"], ["expense-variable-groceries", "expense", 28640, "2026-11-08", "variable", "Spesa settimanale"], ["expense-variable-food", "expense", 9400, "2026-11-12", "variable", "Cena fuori"], ["expense-variable-fuel", "expense", 7800, "2026-11-16", "variable", "Carburante"], ["expense-extra-holidays", "expense", 35000, "2026-11-20", "extraordinary", "Weekend"], ["income-interest", "income", 1540, "2026-11-25", null, "Cedola"]
 ].map(([categoryId, kind, amountCents, date, expenseType, description], index) => ({ id: `demo-movement-${index + 1}`, categoryId, kind, amountCents, date, expenseType, description, createdAt: `${date}T12:00:00.000Z`, updatedAt: `${date}T12:00:00.000Z` }));
 
-export function createDemoData() { return { [STORE.positions]: structuredClone(positions), [STORE.snapshots]: structuredClone(snapshots), [STORE.snapshotItems]: structuredClone(snapshotItems), [STORE.movements]: structuredClone(movements), [STORE.categories]: defaultCategories(), [STORE.settings]: [{ key: "demo.fixtureVersion", value: 1 }] }; }
+const recurringPlannedMovements = [
+  { id: "demo-recurring-salary", kind: "income", amountCents: 260000, categoryId: "income-salary", dayOfMonth: 1, startsOn: "2026-07-01", active: true, description: "Stipendio atteso", createdAt: "2026-07-01T09:00:00.000Z", updatedAt: "2026-07-01T09:00:00.000Z" },
+  { id: "demo-recurring-subscription", kind: "expense", amountCents: 1299, categoryId: "expense-fixed-subscriptions", expenseType: "fixed", dayOfMonth: 5, startsOn: "2026-07-01", active: true, description: "Abbonamenti", createdAt: "2026-07-01T09:00:00.000Z", updatedAt: "2026-07-01T09:00:00.000Z" },
+  { id: "demo-recurring-bill", kind: "expense", amountCents: 5870, categoryId: "expense-fixed-bills", expenseType: "fixed", dayOfMonth: 31, startsOn: "2026-07-01", active: true, description: "Bolletta stimata", createdAt: "2026-07-01T09:00:00.000Z", updatedAt: "2026-07-01T09:00:00.000Z" }
+];
 
-export async function seedDemoData(database) { if ((await database.getAll(STORE.positions)).length) return false; await database.replaceExportedData(createDemoData()); return true; }
+const plannedMovements = [
+  { id: "demo-planned-salary", kind: "income", amountCents: 260000, categoryId: "income-salary", date: "2026-11-01", description: "Stipendio atteso", recurringTemplateId: "demo-recurring-salary", recurrenceMonth: "2026-11", occurrenceKey: "demo-recurring-salary:2026-11", createdAt: "2026-11-01T09:00:00.000Z", updatedAt: "2026-11-01T09:00:00.000Z" },
+  { id: "demo-planned-subscription", kind: "expense", amountCents: 1299, categoryId: "expense-fixed-subscriptions", expenseType: "fixed", date: "2026-11-05", description: "Abbonamenti", recurringTemplateId: "demo-recurring-subscription", recurrenceMonth: "2026-11", occurrenceKey: "demo-recurring-subscription:2026-11", createdAt: "2026-11-01T09:00:00.000Z", updatedAt: "2026-11-01T09:00:00.000Z" },
+  { id: "demo-planned-bill", kind: "expense", amountCents: 5870, categoryId: "expense-fixed-bills", expenseType: "fixed", date: "2026-11-30", description: "Bolletta stimata", recurringTemplateId: "demo-recurring-bill", recurrenceMonth: "2026-11", occurrenceKey: "demo-recurring-bill:2026-11", createdAt: "2026-11-01T09:00:00.000Z", updatedAt: "2026-11-01T09:00:00.000Z" },
+  { id: "demo-planned-gift", kind: "expense", amountCents: 4500, categoryId: "expense-extra-other", expenseType: "extraordinary", date: "2026-11-29", description: "Regalo compleanno", createdAt: "2026-11-20T09:00:00.000Z", updatedAt: "2026-11-20T09:00:00.000Z" }
+];
+
+export function createDemoData() { return { [STORE.positions]: structuredClone(positions), [STORE.snapshots]: structuredClone(snapshots), [STORE.snapshotItems]: structuredClone(snapshotItems), [STORE.movements]: structuredClone(movements), [STORE.plannedMovements]: structuredClone(plannedMovements), [STORE.recurringPlannedMovements]: structuredClone(recurringPlannedMovements), [STORE.categories]: defaultCategories(), [STORE.settings]: [{ key: "demo.fixtureVersion", value: 2 }] }; }
+
+export async function seedDemoData(database) {
+  if (!(await database.getAll(STORE.positions)).length) { await database.replaceExportedData(createDemoData()); return true; }
+  const data = createDemoData();
+  if (!(await database.getAll(STORE.plannedMovements)).length) for (const movement of data[STORE.plannedMovements]) await database.put(STORE.plannedMovements, movement);
+  if (!(await database.getAll(STORE.recurringPlannedMovements)).length) for (const template of data[STORE.recurringPlannedMovements]) await database.put(STORE.recurringPlannedMovements, template);
+  await database.put(STORE.settings, { key: "demo.fixtureVersion", value: 2 });
+  return false;
+}
