@@ -23,7 +23,7 @@ Prima di intervenire:
 
 ## 3. Regole di implementazione
 
-- Preferire HTML semantico, CSS con design token e JavaScript modulare (ES modules), IndexedDB e Chart.js distribuito localmente. Evitare framework o infrastrutture non necessari. Un toolchain di sviluppo leggero è consentito se motivato; il risultato deve essere statico.
+- Preferire HTML semantico, CSS con design token, JavaScript modulare (ES modules), IndexedDB e grafici SVG locali. Evitare framework, librerie di grafici e infrastrutture non necessari. Un toolchain di sviluppo leggero è consentito se motivato; il risultato deve essere statico.
 - Separare persistenza, dominio finanziario, rendering, navigazione, backup e sicurezza. Evitare formule duplicate tra schermate.
 - Importi monetari in centesimi interi e validati con `Number.isSafeInteger`, senza somme su float. Usare funzioni condivise per parsing italiano e formattazione EUR. Date dei movimenti come date civili locali `YYYY-MM-DD`; timestamp tecnici in ISO 8601. Non far slittare le date per conversioni UTC.
 - Validare input, identificatori, tipi, importi e riferimenti. Gestire stati vuoti, errori, caricamento, quote storage e operazioni annullate. Attendere il completamento della transazione IndexedDB prima di dichiarare salvato un dato.

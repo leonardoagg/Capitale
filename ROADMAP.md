@@ -1,6 +1,6 @@
 # Capitale — Roadmap di sviluppo V1.0
 
-**Stato iniziale:** progettazione conclusa, repository predisposta dall'utente; codice e test da verificare/implementare. Nessuna milestone di sviluppo è dichiarata completata. Non ci sono date di consegna prestabilite.
+**Stato corrente:** sviluppo in corso. M3, M4, M4P e M6 sono completate in ambiente automatico; restano verifiche browser e iPhone trasversali prima di una release quotidiana. Non ci sono date di consegna prestabilite.
 
 Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in ordine, con incrementi utilizzabili e testabili. Le milestone non sono una richiesta di creare funzionalità ulteriori. Aggiornare le checkbox con evidenza dei test effettivamente eseguiti; distinguere test automatizzati, browser desktop e verifiche su iPhone reale.
 
@@ -74,9 +74,9 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 **Obiettivo:** dare visione immediata del patrimonio e dei flussi registrati, senza mescolare i calcoli.
 
 - [x] Home con patrimonio, variazione, grafico storico, liquidità/investimenti, ultimo aggiornamento, riepilogo mensile e azione rapida. — Variazione e grafico derivano soltanto da fotografie reali; grafico verificato in browser desktop il 2026-11-29.
-- [ ] Chart.js locale; cinque grafici previsti dalle specifiche.
-- [ ] Filtri temporali, legende, tooltip, date effettive e stati senza dati.
-- [ ] Coerenza tra calcoli e viste; evitare grafici ingannevoli per saldi negativi, un solo snapshot e totali zero.
+- [x] Realizzare cinque grafici SVG locali senza Chart.js: andamento e distribuzione patrimonio, andamento investimenti, entrate/uscite mensili e suddivisione spese. — Nessuna dipendenza runtime aggiunta; grafici basati esclusivamente su dati locali effettivi.
+- [ ] Completare e collaudare l'interazione dei grafici: filtri, legende, eventuali tooltip tattili, date effettive e stati senza dati.
+- [ ] Verificare coerenza tra calcoli e viste; evitare grafici ingannevoli per saldi negativi, un solo snapshot e totali zero.
 - [x] Implementare oscuramento importi su tutte le viste, inclusi grafici e tooltip. — Le etichette numeriche dei grafici sono oscurate; non sono presenti tooltip con valori.
 - [ ] Testare aggiornamento dei grafici dopo modifiche, filtri, archiviazione, cambio mese e reload.
 
@@ -103,7 +103,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 
 **Obiettivo:** dimostrare la correttezza e la reale utilizzabilità della PWA. Eseguire i test su dati sintetici, mai sul database personale dell'utente.
 
-- [x] Eseguire suite unit/integration e controlli end-to-end disponibili; registrare comandi, ambiente e risultati. — `node --test`: 41 test automatici superati il 2026-11-29; smoke test desktop della demo eseguito.
+- [x] Eseguire suite unit/integration e controlli end-to-end disponibili; registrare comandi, ambiente e risultati. — `node --test`: 51 test automatici superati il 2026-11-30; smoke test desktop della demo eseguito.
 - [x] Ripetere i test finanziari riportati in `SPECIFICATIONS.md` e verificare indipendenza dei due sistemi. — Test di accettazione sintetico superato il 2026-11-29.
 - [ ] Verificare richieste di rete: nessun invio di dati finanziari, nessun asset runtime da terzi.
 - [ ] Verificare aggiornamento di una versione dell'app con dati esistenti e migrazione DB non distruttiva.
@@ -144,7 +144,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 
 ## Registro sintetico di avanzamento
 
-| Milestone | Stato iniziale | Evidenze / note |
+| Milestone | Stato corrente | Evidenze / note |
 |---|---|---|
 | M1 Fondamenta | In corso | Fondamenta e test unitari completati; resta la verifica offline/installazione con service worker e su iPhone. |
 | M2 Interfaccia | In corso | Navigazione e shell visiva implementate; restano verifica su viewport rappresentative e collaudo iPhone. |
@@ -152,7 +152,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 | M4 Movimenti | Completata in ambiente automatico | Inserimento, modifica, eliminazione, selettore mese, categorie personalizzate e test di confine completati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4P Movimenti previsti | Completata in ambiente automatico e browser desktop | Schema 2, flussi locali, ricorrenze non precompilate, backup/CSV, demo e 46 test automatici verificati il 2026-11-30. Restano il collaudo Safari/iPhone trasversale di M7. |
 | M5 Home e Analisi | In corso | Andamento patrimonio e confronto mensile entrate/uscite implementati; restano distribuzione, andamento investimenti, filtri e collaudo delle viste. |
-| M6 Backup e sicurezza | Completata in ambiente automatico | Backup JSON/cifrato, restore validato, CSV, promemoria, PIN, protezione dello storage e pulizia locale con doppia conferma implementati e testati. Restano i collaudi browser/iPhone trasversali di M7. |
+| M6 Backup e sicurezza | In corso | Backup JSON/cifrato, restore validato, CSV, promemoria, PIN, protezione dello storage e pulizia locale con doppia conferma implementati e testati. Restano da verificare esportazione/condivisione con esito osservabile e i collaudi browser/iPhone trasversali di M7. |
 | M7 Collaudo | Da iniziare | |
 | M8 Pubblicazione | Da iniziare | |
 

@@ -2,106 +2,94 @@
 
 **Il tuo patrimonio. Le tue spese. Il tuo controllo.**
 
-Capitale è una Progressive Web App (PWA) per la gestione delle finanze personali, progettata principalmente per iPhone.
+Capitale è una PWA locale per la gestione personale di patrimonio e movimenti mensili, progettata soprattutto per iPhone. Non richiede account, backend, collegamenti bancari o servizi a pagamento: i dati finanziari restano nell'IndexedDB del browser sul dispositivo e non vengono inviati a terzi.
 
-L'obiettivo è offrire una visione completa della propria situazione finanziaria attraverso un'interfaccia semplice, moderna e intuitiva, senza abbonamenti o servizi esterni.
+> Stato: sviluppo in corso. Le funzioni principali sono implementate e testate in ambiente automatico; installazione, offline, aggiornamento e recupero backup su iPhone reale restano da collaudare. Non è ancora configurata una pubblicazione GitHub Pages verificata.
 
-## Funzionalità previste
+## Funzionalità disponibili
 
 ### Patrimonio
-- Gestione di più conti correnti.
-- Conti deposito liberi e vincolati.
-- ETF e obbligazioni.
-- Gestione dei contanti.
-- Monitoraggio del capitale investito.
-- Plusvalenze e minusvalenze.
-- Aggiornamento manuale del patrimonio.
-- Storico e distribuzione patrimoniale.
 
-### Movimenti mensili
-- Registrazione manuale di entrate e uscite.
-- Spese fisse, variabili e straordinarie.
-- Categorie personalizzabili.
-- Bilancio mensile.
-- Storico dei movimenti.
+- Conti correnti, conti deposito liberi o vincolati, ETF, obbligazioni e contanti.
+- Aggiornamento manuale con fotografie atomiche dello storico.
+- Correzione ed eliminazione delle fotografie, archiviazione delle posizioni e dettagli degli investimenti.
+- Totali di liquidità, investimenti, capitale investito e plus/minusvalenza non realizzata.
 
-### Dashboard e analisi
-- Patrimonio complessivo.
-- Andamento storico delle finanze.
-- Distribuzione degli investimenti.
-- Grafici interattivi.
-- Confronto mensile delle entrate e delle uscite.
+### Movimenti
 
-### Privacy e sicurezza
-- Database locale.
-- Funzionamento offline.
-- Nessun account obbligatorio.
-- Nessun collegamento bancario.
-- PIN facoltativo.
-- Backup JSON con cifratura opzionale.
-- Esportazione CSV.
-- Ripristino completo dei dati.
+- Entrate e uscite registrate manualmente, con categorie personalizzabili e tre tipologie di spesa.
+- Riepiloghi mensili separati dal patrimonio.
+- Movimenti previsti una tantum e ricorrenti, sempre distinti dai registrati.
+- Conversione atomica di un previsto in movimento registrato, senza modificare il patrimonio.
 
-## Stack tecnologico previsto
+### Home e analisi
 
-- HTML5
-- CSS3
-- JavaScript
-- IndexedDB
-- Chart.js
-- Service Worker
-- Web App Manifest
-- Web Crypto API
-- GitHub Pages
+- Panoramica di patrimonio, liquidità, investimenti e movimenti del mese.
+- Patrimonio previsto, calcolato esclusivamente dal netto dei movimenti previsti.
+- Cinque grafici SVG locali: andamento e distribuzione patrimonio, andamento investimenti, entrate/uscite mensili e suddivisione delle spese.
+- Nessuna dipendenza runtime da Chart.js, CDN o font remoti.
 
-## Design
+### Privacy, backup e sicurezza
 
-Interfaccia Dark finanziaria, ottimizzata per dispositivi mobili e ispirata all'esperienza utente di iOS.
+- Database IndexedDB locale, PIN facoltativo per bloccare l'interfaccia e oscuramento visivo degli importi.
+- Backup JSON completo e backup cifrato con Web Crypto; ripristino validato e atomico.
+- Esportazione CSV di movimenti, previsti e patrimonio.
+- Avviso backup dopo 30 giorni e cancellazione dati con doppia conferma.
+- Stato della persistenza del browser in Impostazioni, con richiesta esplicita quando supportata.
 
-## Principi del progetto
+## Limiti importanti
 
-- Semplicità di utilizzo.
-- Indipendenza dai servizi esterni.
-- Privacy dei dati finanziari.
-- Nessun costo ricorrente previsto.
-- Separazione tra patrimonio e movimenti mensili.
-- Architettura modulare ed estendibile.
+- Patrimonio e movimenti sono sistemi indipendenti: una spesa non modifica un saldo e un aggiornamento patrimoniale non crea movimenti.
+- La persistenza concessa dal browser riduce il rischio di eliminazione automatica dello storage, ma non è garantita e non sostituisce mai un backup esportato.
+- Safari, l'uso fuori da HTTPS, la rimozione dell'app e le politiche di spazio del dispositivo possono rendere i dati locali non recuperabili.
+- Nessuna sincronizzazione tra dispositivi: Safari e PWA installata possono avere archivi separati.
+
+## Tecnologia
+
+- HTML, CSS e JavaScript a moduli ES.
+- IndexedDB, Web Crypto, Web App Manifest e Service Worker.
+- Grafici SVG locali generati dall'app; nessuna libreria di grafici runtime.
+- Hosting statico previsto su GitHub Pages o tramite il bundle per Home Assistant.
 
 ## Sviluppo locale
 
-Capitale è un sito statico, senza backend né dipendenze runtime. Per servirlo in locale è sufficiente un server HTTP, ad esempio:
+Capitale è un sito statico. Per eseguirlo localmente:
 
 ```bash
 python3 -m http.server 8080
 ```
 
-Apri quindi `http://localhost:8080`. L'uso di un server HTTP è necessario per testare correttamente i moduli ES e il service worker; non aprire `index.html` direttamente dal file system.
+Apri `http://localhost:8080/index.html`. Usa un server HTTP, non l'apertura diretta del file, per caricare correttamente moduli ES e service worker.
 
 ### Test
 
-La suite automatica usa il test runner incluso in Node.js e una dipendenza di sviluppo per simulare IndexedDB:
+Installa le dipendenze di sviluppo e avvia la suite:
 
 ```bash
 npm install
 npm test
 ```
 
-I test iPhone/Safari, installazione PWA e offline su dispositivo reale restano verifiche manuali da eseguire prima della release, come indicato in `ROADMAP.md`.
+In alternativa, quando le dipendenze sono già presenti:
 
-### Archiviazione dati e backup
+```bash
+node --test
+```
 
-All'avvio Capitale verifica se il browser ha concesso la persistenza dello storage e nelle Impostazioni permette di richiederla quando disponibile. Questa protezione può ridurre il rischio che il browser elimini dati locali sotto pressione di spazio, ma non è garantita dal browser e non sostituisce mai un backup esportato. Safari/iOS, l'uso fuori da HTTPS e le impostazioni del dispositivo possono non rendere disponibile questa funzione: crea e conserva backup regolari.
+La suite usa `fake-indexeddb` esclusivamente in sviluppo; l'app distribuita non ha dipendenze runtime esterne.
 
 ### Demo sintetica
 
-Per provare tutte le schermate senza inserire dati personali, apri `http://localhost:8080/demo.html` quando il server locale è avviato. La demo usa dati fittizi e un database IndexedDB separato da quello dell'app normale; i dati demo sono versionati e riusati anche dalla suite di test. Dettagli in `docs/demo-data.md`.
+Per esplorare le schermate senza dati personali, apri `http://localhost:8080/demo.html`. La demo utilizza un database IndexedDB separato e fixture sintetiche; dettagli in [docs/demo-data.md](docs/demo-data.md).
 
-## Stato del progetto
+## Distribuzione
 
-**Versione obiettivo:** 1.0.0
+Il repository contiene un bundle statico per Home Assistant in [deploy/home-assistant/README.md](deploy/home-assistant/README.md). Copia l'intera cartella `deploy/home-assistant/capitale` in `/config/www/capitale/` e usa sempre lo stesso URL HTTPS indicato in quella guida.
 
-La milestone M1 (fondamenta tecniche) è in corso. Nessun dato finanziario dimostrativo viene creato al primo avvio.
+GitHub Pages è un canale previsto ma non è attualmente configurato o verificato. Prima di qualsiasi release pubblica, seguire la checklist M7–M8 in [ROADMAP.md](ROADMAP.md), in particolare i test reali su Safari/iPhone, offline, aggiornamento e backup.
 
----
+## Documentazione
 
-Capitale — Personal Finance Management
+- [SPECIFICATIONS.md](SPECIFICATIONS.md): requisiti funzionali e tecnici.
+- [ROADMAP.md](ROADMAP.md): stato delle milestone e verifiche pendenti.
+- [docs/](docs): decisioni e note di implementazione.

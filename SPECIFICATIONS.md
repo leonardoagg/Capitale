@@ -1,6 +1,6 @@
 # Capitale — Specifiche funzionali e tecniche V1.0
 
-**Stato:** progettazione funzionale concordata; implementazione e collaudo da iniziare.  
+**Stato:** specifiche funzionali concordate; sviluppo in corso, collaudo iPhone reale pendente.
 **Nome:** Capitale · **Versione obiettivo:** 1.0.0 · **Lingua:** italiano · **Valuta:** EUR  
 **Slogan proposto:** Il tuo patrimonio. Le tue spese. Il tuo controllo.
 
@@ -151,7 +151,7 @@ I due riepiloghi devono essere visivamente distinti. Il patrimonio deriva dagli 
 
 ## 6. Analisi e grafici
 
-Cinque visualizzazioni nella V1.0, con valori leggibili, legende e tooltip:
+Cinque visualizzazioni nella V1.0, realizzate con SVG locali e con valori leggibili e legende; eventuali tooltip tattili devono rispettare oscuramento importi e accessibilità:
 
 | Grafico | Dati | Tipo indicativo |
 |---|---|---|
@@ -226,7 +226,7 @@ Impostazioni > Cancella tutti i dati: azione chiaramente distruttiva, conferma e
 
 ## 10. Architettura e PWA
 
-HTML5, CSS3, JavaScript modulare, IndexedDB, Chart.js locale, Web App Manifest, Service Worker e Web Crypto API. Nessun backend. GitHub Pages statico, HTTPS, percorsi relativi compatibili con repository project site. Repository pubblica; licenza ancora da definire, non aggiungere una licenza automaticamente.
+HTML5, CSS3, JavaScript modulare, IndexedDB, grafici SVG locali, Web App Manifest, Service Worker e Web Crypto API. Nessun backend né libreria di grafici runtime. GitHub Pages statico, HTTPS, percorsi relativi compatibili con repository project site. Repository pubblica; licenza ancora da definire, non aggiungere una licenza automaticamente.
 
 - Manifest: nome/short_name Capitale, `lang: it`, `display: standalone`, `start_url`/scope relativi, theme/background color, icone 192/512 e Apple touch icon, risorse locali.
 - Service worker: precache shell e risorse essenziali (inclusi grafici, icone e moduli), fallback offline, cache versionata. Aggiornare in modo controllato senza cancellare IndexedDB, senza mescolare versioni incompatibili di asset; eliminare solo cache proprie obsolete. Segnalare problemi di installazione/caching. La prima visita e il download degli aggiornamenti richiedono rete.
@@ -269,4 +269,4 @@ Importi in centesimi interi, ID stabili (es. UUID), date civili `YYYY-MM-DD`, ti
 
 Esclusi dalla V1.0: collegamenti bancari, importazione CSV bancaria, quotazioni automatiche, trading, storico dettagliato delle compravendite, contabilità completa, gestione debiti, budget, obiettivi, previsioni diverse dai Movimenti previsti qui definiti, notifiche push, account, sincronizzazione cloud, pubblicità e servizi a pagamento.
 
-Le decisioni di prodotto concordate sono nome, PWA locale/offline, separazione dei sistemi, gestione intermedia investimenti, movimenti manuali con tre tipi di spesa, Movimenti previsti separati con ricorrenze non precompilate, dashboard e navigazione, stile Dark, PIN facoltativo, backup manuale anche cifrato, avviso a 30 giorni, ripristino ed export CSV. Palette, categorie iniziali, struttura dati, campi facoltativi, regole tecniche di snapshot, gestione PIN e dettagli crittografici sono precisazioni di implementazione coerenti con la progettazione, non ulteriori funzionalità richieste dall'utente. Eventuali ambiguità residue vanno risolte privilegiando semplicità, conservazione dei dati e trasparenza, documentando le scelte. Compatibilità iOS, storage e backup restano da verificare su dispositivo reale; nessun codice è stato ancora collaudato con questi documenti.
+Le decisioni di prodotto concordate sono nome, PWA locale/offline, separazione dei sistemi, gestione intermedia investimenti, movimenti manuali con tre tipi di spesa, Movimenti previsti separati con ricorrenze non precompilate, dashboard e navigazione, grafici SVG locali senza Chart.js, stile Dark, PIN facoltativo, backup manuale anche cifrato, avviso a 30 giorni, ripristino ed export CSV. Palette, categorie iniziali, struttura dati, campi facoltativi, regole tecniche di snapshot, gestione PIN e dettagli crittografici sono precisazioni di implementazione coerenti con la progettazione, non ulteriori funzionalità richieste dall'utente. Eventuali ambiguità residue vanno risolte privilegiando semplicità, conservazione dei dati e trasparenza, documentando le scelte. Compatibilità iOS, storage e backup restano da verificare su dispositivo reale.

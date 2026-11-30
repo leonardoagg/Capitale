@@ -14,7 +14,7 @@ Un modello creato nel mese corrente materializza subito l'istanza corrente. Modi
 
 «Registra» valida nuovamente i dati, inserisce il Movimento registrato e rimuove l'istanza prevista nella stessa transazione IndexedDB. Un errore annulla l'intera operazione. Il modello ricorrente non viene disattivato né modificato.
 
-## Piano di sviluppo
+## Implementazione completata
 
 1. Migrazione IndexedDB versionata: nuovi store e indici; backup/restore/CSV validati senza esportare sicurezza locale.
 2. Dominio: validazione, totali previsti, date ricorrenti e generazione idempotente del mese corrente.

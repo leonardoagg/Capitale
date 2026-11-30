@@ -18,6 +18,6 @@ La correzione sostituisce atomicamente tutte le righe della fotografia seleziona
 
 Le posizioni archiviate restano rappresentate attraverso le righe storiche già salvate. Nessuna operazione sullo storico crea o modifica Movimenti.
 
-## Ancora da completare
+## Stato successivo
 
-Restano gruppi espandibili e schede di dettaglio con tutti i campi informativi delle posizioni, oltre ai test di casi limite aggiuntivi indicati nella roadmap. I grafici e la sincronizzazione delle viste Analisi sono proseguiti in M5.
+Sono disponibili anche gruppi per tipologia, schede di dettaglio e i campi informativi previsti. I grafici SVG e la sincronizzazione delle viste Analisi sono stati completati in M5; le verifiche browser/iPhone trasversali restano nella roadmap.
