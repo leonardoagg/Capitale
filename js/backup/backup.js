@@ -5,14 +5,15 @@ import { assertMovement, assertPlannedMovement, assertPosition, assertRecurringP
 export const BACKUP_FORMAT_VERSION = 2;
 const EXPORTED_STORES = [STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements, STORE.plannedMovements, STORE.recurringPlannedMovements, STORE.categories, STORE.settings];
 const V1_EXPORTED_STORES = EXPORTED_STORES.filter((store) => ![STORE.plannedMovements, STORE.recurringPlannedMovements].includes(store));
+const SUPPORTED_FORMATS = new Map([[1, V1_EXPORTED_STORES], [2, EXPORTED_STORES]]);
 
 export async function createBackup(database, now = new Date()) {
   return { format: "capitale-backup", formatVersion: BACKUP_FORMAT_VERSION, createdAt: now.toISOString(), data: await database.exportData() };
 }
 
 export function validateBackup(backup) {
-  if (!backup || backup.format !== "capitale-backup" || ![1, BACKUP_FORMAT_VERSION].includes(backup.formatVersion) || !isIso(backup.createdAt) || !backup.data || typeof backup.data !== "object") throw new TypeError("Il file non è un backup Capitale supportato.");
-  const stores = backup.formatVersion === 1 ? V1_EXPORTED_STORES : EXPORTED_STORES;
+  if (!backup || backup.format !== "capitale-backup" || !SUPPORTED_FORMATS.has(backup.formatVersion) || !isIso(backup.createdAt) || !backup.data || typeof backup.data !== "object") throw new TypeError("Il file non è un backup Capitale supportato.");
+  const stores = SUPPORTED_FORMATS.get(backup.formatVersion);
   for (const store of stores) {
     if (!Array.isArray(backup.data[store])) throw new TypeError(`Archivio backup non valido: ${store}.`);
     const ids = new Set();
@@ -37,10 +38,15 @@ function validateRecords(data) {
   for (const movement of data[STORE.movements]) { assertMovement(movement); if (!categoryIds.has(movement.categoryId)) throw new TypeError("Categoria movimento assente nel backup."); }
   const templateIds = ids(STORE.recurringPlannedMovements);
   for (const template of data[STORE.recurringPlannedMovements]) assertRecurringPlannedMovement(template);
+  const occurrenceKeys = new Set();
   for (const movement of data[STORE.plannedMovements]) {
     assertPlannedMovement(movement);
     if (!categoryIds.has(movement.categoryId)) throw new TypeError("Categoria movimento previsto assente nel backup.");
     if (movement.recurringTemplateId != null && !templateIds.has(movement.recurringTemplateId)) throw new TypeError("Ricorrenza movimento previsto assente nel backup.");
+    if (movement.occurrenceKey != null) {
+      if (occurrenceKeys.has(movement.occurrenceKey)) throw new TypeError("Occorrenza movimento previsto duplicata nel backup.");
+      occurrenceKeys.add(movement.occurrenceKey);
+    }
   }
   for (const category of data[STORE.categories]) if (!["income", "expense"].includes(category.kind) || typeof category.name !== "string" || !category.name.trim() || typeof category.archived !== "boolean") throw new TypeError("Categoria backup non valida.");
   for (const setting of data[STORE.settings]) if (typeof setting.key !== "string" || !setting.key) throw new TypeError("Impostazione backup non valida.");

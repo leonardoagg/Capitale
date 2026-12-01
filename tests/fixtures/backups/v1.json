@@ -1,0 +1,29 @@
+{
+  "format": "capitale-backup", "formatVersion": 1, "createdAt": "2026-11-29T10:00:00.000Z",
+  "data": {
+    "positions": [
+      { "id": "v1-checking", "type": "checking", "name": "Conto storico sintetico", "institution": "Banca test", "status": "active", "currentValueCents": 125000, "valuedOn": "2026-11-28" },
+      { "id": "v1-etf", "type": "etf", "name": "ETF storico sintetico", "isin": "IE00SYNTH000", "status": "active", "currentValueCents": 210000, "investedCapitalCents": 200000, "valuedOn": "2026-11-28" }
+    ],
+    "snapshots": [
+      { "id": "v1-snapshot-old", "effectiveDate": "2026-10-31", "createdAt": "2026-10-31T18:00:00.000Z" },
+      { "id": "v1-snapshot-current", "effectiveDate": "2026-11-28", "createdAt": "2026-11-28T18:00:00.000Z" }
+    ],
+    "snapshotItems": [
+      { "id": "v1-item-old-checking", "snapshotId": "v1-snapshot-old", "positionId": "v1-checking", "type": "checking", "name": "Conto storico sintetico", "valueCents": 100000 },
+      { "id": "v1-item-old-etf", "snapshotId": "v1-snapshot-old", "positionId": "v1-etf", "type": "etf", "name": "ETF storico sintetico", "valueCents": 195000, "investedCapitalCents": 200000 },
+      { "id": "v1-item-current-checking", "snapshotId": "v1-snapshot-current", "positionId": "v1-checking", "type": "checking", "name": "Conto storico sintetico", "valueCents": 125000 },
+      { "id": "v1-item-current-etf", "snapshotId": "v1-snapshot-current", "positionId": "v1-etf", "type": "etf", "name": "ETF storico sintetico", "valueCents": 210000, "investedCapitalCents": 200000 }
+    ],
+    "movements": [
+      { "id": "v1-income", "kind": "income", "amountCents": 250000, "categoryId": "income-salary", "date": "2026-11-27", "description": "Stipendio sintetico" },
+      { "id": "v1-expense", "kind": "expense", "expenseType": "variable", "amountCents": 4567, "categoryId": "expense-variable-groceries", "date": "2026-11-28", "description": "Spesa sintetica" }
+    ],
+    "categories": [
+      { "id": "income-salary", "kind": "income", "expenseType": null, "name": "Stipendio", "archived": false, "builtIn": true },
+      { "id": "expense-variable-groceries", "kind": "expense", "expenseType": "variable", "name": "Supermercato", "archived": false, "builtIn": true },
+      { "id": "v1-custom", "kind": "expense", "expenseType": "fixed", "name": "Categoria sintetica", "archived": true, "builtIn": false }
+    ],
+    "settings": [{ "key": "privacy.hiddenAmounts", "value": true }]
+  }
+}

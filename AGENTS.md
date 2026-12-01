@@ -20,6 +20,8 @@ Prima di intervenire:
 - Hosting statico su GitHub Pages; il codice può essere pubblico, i dati dell'utente no. Non inserire dati reali, backup, credenziali o segreti in file, commit, log, issue o test.
 - Nessun dato di esempio nel database al primo avvio. Fixture sintetiche soltanto in test isolati.
 - Aggiornamenti senza cancellazione dei dati: migrazioni esplicite, versionate e non distruttive.
+- Il versionamento dell'applicazione, dello schema IndexedDB e del formato dei backup deve restare separato e documentato. Non rimuovere né rigenerare fixture storiche: aggiungere una nuova fixture sintetica immutabile quando nasce un nuovo formato o schema supportato.
+- **Regola obbligatoria di compatibilità cumulativa:** ogni feature che aggiunge, rinomina, modifica o rimuove campi, store, indici, relazioni o formato backup deve completare questo ciclo prima di commit/push: (1) implementare una migrazione esplicita e non distruttiva; (2) eseguire i test di retrocompatibilità dalle fixture di tutte le versioni storiche; (3) se positivi, aggiungere o aggiornare i test della nuova struttura e una fixture della nuova versione, con dati sintetici completi; (4) verificare la migrazione diretta IndexedDB e il restore JSON/cifrato verso la nuova versione, inclusi integrità dei record, relazioni, calcoli e rollback atomico; (5) rieseguire l'intera suite. I test aggiunti per una modifica diventano permanenti e devono proteggere anche le evoluzioni future: una modifica non è pronta per essere inviata se manca questo ciclo o se un test fallisce.
 
 ## 3. Regole di implementazione
 
@@ -68,7 +70,7 @@ La struttura è indicativa, non un vincolo sui nomi dei moduli. Mantenere questi
 
 1. Lavorare per milestone e piccoli cambiamenti verificabili; evitare riscritture inutili.
 2. Prima di introdurre dipendenze, verificare necessità, licenza, compatibilità offline e mantenibilità.
-3. Scrivere o aggiornare test insieme alla funzionalità; eseguire i test pertinenti e riportare i risultati effettivi.
+3. Scrivere o aggiornare test insieme alla funzionalità; per modifiche a schema/database/backup applicare obbligatoriamente il ciclo di compatibilità cumulativa del §2 prima di commit/push. Eseguire i test pertinenti e riportare i risultati effettivi.
 4. Consultare `ROADMAP.md` per i criteri di completamento. Aggiornare le checkbox solo quando il criterio è soddisfatto; annotare separatamente verifiche pendenti.
 5. Documentare decisioni tecniche rilevanti e migrazioni in `docs/`, senza duplicare integralmente le specifiche.
 6. Non sovrascrivere modifiche dell'utente, usare comandi Git distruttivi, fare force push, cancellare database reali o cambiare visibilità/licenza del repository senza autorizzazione. Non eseguire push o pubblicazioni non richieste.

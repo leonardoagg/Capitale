@@ -3,14 +3,14 @@
 ## Decisioni implementative
 
 - Applicazione statica HTML/CSS/JavaScript a moduli ES: nessun framework e nessuna dipendenza runtime.
-- IndexedDB `capitale`, schema `2`; i record finanziari restano separati in `positions`, `snapshots`, `snapshotItems`, `movements`, `plannedMovements` e modelli ricorrenti.
+- IndexedDB `capitale`, schema `2`; i record finanziari restano separati in `positions`, `snapshots`, `snapshotItems`, `movements`, `plannedMovements` e modelli ricorrenti. La versione dell'app (`package.json`), quella dello schema (`DB_SCHEMA_VERSION`) e quella del backup (`BACKUP_FORMAT_VERSION`) sono indipendenti.
 - Le categorie predefinite vengono inizializzate solo nello schema e non sono dati finanziari dimostrativi.
 - Gli importi sono centesimi interi; le date civili sono stringhe `YYYY-MM-DD`. Il database non usa `localStorage` come fallback.
 - Il service worker usa una cache versionata limitata allo stesso origin e non effettua caching di richieste esterne.
 
 ## Migrazioni
 
-La migrazione iniziale crea lo schema 1 e quella alla versione 2 aggiunge gli archivi dei movimenti previsti senza eliminare record. Le migrazioni future devono incrementare `DB_VERSION`, aggiungere uno specifico ramo versionato senza eliminare store o record e aggiungere il relativo test prima dell'uso reale.
+La migrazione iniziale crea lo schema 1 e quella alla versione 2 aggiunge gli archivi dei movimenti previsti senza eliminare record. Le migrazioni future devono incrementare `DB_SCHEMA_VERSION`, aggiungere uno specifico ramo versionato senza eliminare store o record e aggiungere il relativo test prima dell'uso reale. Le fixture sintetiche immutabili in `tests/fixtures/backups/` rappresentano ogni formato backup storico (JSON e cifrato) e non vanno riscritte quando evolve il formato.
 
 ## Verifiche effettive
 

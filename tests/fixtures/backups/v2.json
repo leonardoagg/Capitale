@@ -1,0 +1,24 @@
+{
+  "format": "capitale-backup", "formatVersion": 2, "createdAt": "2026-11-30T10:00:00.000Z",
+  "data": {
+    "positions": [
+      { "id": "v2-cash", "type": "cash", "name": "Contanti sintetici", "status": "active", "currentValueCents": 3000 },
+      { "id": "v2-deposit", "type": "deposit", "name": "Deposito sintetico", "status": "active", "depositType": "locked", "currentValueCents": 50000, "interestRate": "2,50%", "maturityDate": "2027-06-30" },
+      { "id": "v2-bond", "type": "bond", "name": "Obbligazione sintetica", "status": "archived", "currentValueCents": 81000, "investedCapitalCents": 80000, "coupon": "3,00%", "maturityDate": "2030-12-31", "archivedAt": "2026-11-30T09:00:00.000Z" }
+    ],
+    "snapshots": [{ "id": "v2-snapshot", "effectiveDate": "2026-11-30", "createdAt": "2026-11-30T10:00:00.000Z" }],
+    "snapshotItems": [
+      { "id": "v2-item-cash", "snapshotId": "v2-snapshot", "positionId": "v2-cash", "type": "cash", "name": "Contanti sintetici", "valueCents": 3000 },
+      { "id": "v2-item-deposit", "snapshotId": "v2-snapshot", "positionId": "v2-deposit", "type": "deposit", "name": "Deposito sintetico", "valueCents": 50000 },
+      { "id": "v2-item-bond", "snapshotId": "v2-snapshot", "positionId": "v2-bond", "type": "bond", "name": "Obbligazione sintetica", "valueCents": 81000, "investedCapitalCents": 80000 }
+    ],
+    "movements": [{ "id": "v2-expense", "kind": "expense", "expenseType": "fixed", "amountCents": 12000, "categoryId": "expense-fixed-bills", "date": "2026-11-30", "description": "Bolletta sintetica" }],
+    "plannedMovements": [{ "id": "v2-planned", "kind": "expense", "expenseType": "fixed", "amountCents": 90000, "categoryId": "expense-fixed-rent", "date": "2026-12-31", "description": "Affitto sintetico", "recurringTemplateId": "v2-template", "recurrenceMonth": "2026-12", "occurrenceKey": "v2-template:2026-12" }],
+    "recurringPlannedMovements": [{ "id": "v2-template", "kind": "expense", "expenseType": "fixed", "amountCents": 90000, "categoryId": "expense-fixed-rent", "dayOfMonth": 31, "startsOn": "2026-11-01", "active": true, "description": "Affitto sintetico" }],
+    "categories": [
+      { "id": "expense-fixed-bills", "kind": "expense", "expenseType": "fixed", "name": "Bollette", "archived": false, "builtIn": true },
+      { "id": "expense-fixed-rent", "kind": "expense", "expenseType": "fixed", "name": "Affitto o mutuo", "archived": false, "builtIn": true }
+    ],
+    "settings": [{ "key": "backup.lastExportPreparedAt", "value": "2026-11-30T10:00:00.000Z" }]
+  }
+}

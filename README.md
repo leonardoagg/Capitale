@@ -77,6 +77,7 @@ node --test
 ```
 
 La suite usa `fake-indexeddb` esclusivamente in sviluppo; l'app distribuita non ha dipendenze runtime esterne.
+Include fixture storiche sintetiche di backup JSON e cifrati, test di ripristino verso il formato corrente, migrazione diretta IndexedDB e rollback atomico. Gli stessi test sono eseguiti da GitHub Actions a ogni push e pull request.
 
 ### Demo sintetica
 
