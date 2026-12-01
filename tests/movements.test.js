@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { calculateMonthlyHistory, calculateMonthlySummary, calculatePlannedMonthlySummary, plannedInstanceFromTemplate, recurringDateForMonth } from "../js/domain/movements.js";
+import { movementListDetails, plannedWealthVariation } from "../js/ui/shell.js";
 
 test("calcola il bilancio mensile registrato senza toccare il patrimonio", () => {
   const summary = calculateMonthlySummary([
@@ -57,4 +58,21 @@ test("adatta i giorni ricorrenti alla fine del mese senza slittare", () => {
   const instance = plannedInstanceFromTemplate({ id: "rent", kind: "expense", amountCents: 90000, categoryId: "expense-fixed-rent", expenseType: "fixed", dayOfMonth: 31 }, "2026-02", { id: "rent-feb", now: "2026-02-01T10:00:00.000Z" });
   assert.equal(instance.date, "2026-02-28");
   assert.equal(instance.occurrenceKey, "rent:2026-02");
+});
+
+test("mostra la descrizione come titolo del movimento e usa la categoria come fallback", () => {
+  assert.deepEqual(
+    movementListDetails({ kind: "expense", expenseType: "variable", description: " Spesa settimanale Esselunga " }, "Supermercato"),
+    { title: "Spesa settimanale Esselunga", category: "Supermercato", typeLabel: "Variabile", showCategory: true }
+  );
+  assert.deepEqual(
+    movementListDetails({ kind: "income" }, "Stipendio"),
+    { title: "Stipendio", category: "Stipendio", typeLabel: "Entrata", showCategory: false }
+  );
+});
+
+test("espone lo scostamento del patrimonio previsto rispetto a quello attuale", () => {
+  assert.deepEqual(plannedWealthVariation(252831), { absoluteCents: 252831, sign: "+", tone: "positive" });
+  assert.deepEqual(plannedWealthVariation(-12600), { absoluteCents: 12600, sign: "−", tone: "negative" });
+  assert.deepEqual(plannedWealthVariation(0), { absoluteCents: 0, sign: "", tone: "neutral" });
 });

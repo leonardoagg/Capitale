@@ -77,6 +77,8 @@ function homeView(state, render) {
   const wealth = element("section", "hero-card");
   wealth.append(element("p", "card-label", "Patrimonio totale"), element("strong", "hero-value", hidden(state, latestSnapshot ? formatEuro(summary.totalCents) : "Non ancora rilevato")), element("p", "hint", latestSnapshot ? `Ultima fotografia: ${formatCivilDate(latestSnapshot.effectiveDate)}` : "Aggiungi una posizione per iniziare a tracciare il patrimonio."));
   wealth.append(element("p", "planned-detail", `Patrimonio previsto · ${hidden(state, formatEuro(summary.totalCents + planned.netCents))}`));
+  const plannedVariation = plannedWealthVariation(planned.netCents);
+  wealth.append(element("p", `planned-variation ${plannedVariation.tone}`, `${plannedVariation.sign}${hidden(state, formatEuro(plannedVariation.absoluteCents))} rispetto al patrimonio attuale`));
   if (variation) wealth.append(element("p", "metric-detail", `${variation.differenceCents >= 0 ? "+" : "−"}${hidden(state, formatEuro(Math.abs(variation.differenceCents)))} dalla fotografia del ${formatCivilDate(variation.referenceDate)}${variation.percent == null ? " · percentuale non disponibile" : ` · ${variation.percent >= 0 ? "+" : ""}${variation.percent.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`}`));
   if (allHistory.length) wealth.append(homeWealthChart(state, render, history));
   const quick = element("div", "two-column");
@@ -279,7 +281,11 @@ function movementsView(state, render) {
   if (!summary.movements.length) list.append(element("p", "empty-copy", isPlanned ? "Nessun movimento previsto." : "Nessun movimento registrato."));
   for (const movement of [...summary.movements].sort((left, right) => right.date.localeCompare(left.date))) {
     const row = element("article", `position-row ${isPlanned ? "planned-movement-row" : "registered-movement-row"}`); const copy = element("div"); const category = state.categories.find((item) => item.id === movement.categoryId);
-    copy.append(element("strong", "position-name", category?.name ?? "Categoria archiviata"), element("p", "metric-detail", isPlanned ? `${movement.date} · ${movement.recurringTemplateId ? "Ricorrente" : "Una tantum"}` : movement.date));
+    const details = movementListDetails(movement, category?.name);
+    const context = element("p", "movement-context");
+    if (details.showCategory) context.append(element("span", "movement-category", details.category));
+    context.append(document.createTextNode(details.typeLabel));
+    copy.append(element("strong", "position-name movement-title", details.title), context, element("p", "metric-detail", isPlanned ? `${movement.date} · ${movement.recurringTemplateId ? "Ricorrente" : "Una tantum"}` : movement.date));
     const actions = element("div", isPlanned ? "planned-row-actions" : "registered-row-actions");
     const edit = button("Modifica", `Modifica movimento ${category?.name ?? ""}`, isPlanned ? "planned-menu-button" : "registered-edit-button"); edit.addEventListener("click", () => { if (isPlanned) state.editingPlannedMovementId = movement.id; else state.editingMovementId = movement.id; render(); });
     const remove = button("Elimina", `Cancella movimento ${category?.name ?? ""}`, isPlanned ? "planned-menu-button danger-button" : "registered-menu-button danger-button"); remove.addEventListener("click", async () => { if (!window.confirm(`Cancellare definitivamente ${isPlanned ? "questo previsto" : "questo movimento"}?`)) return; await state.database.delete(isPlanned ? STORE.plannedMovements : STORE.movements, movement.id); if (isPlanned) state.editingPlannedMovementId = null; else state.editingMovementId = null; await state.refreshPositions(); });
@@ -297,6 +303,18 @@ function movementsView(state, render) {
     if ((!isPlanned && state.editingMovementId === movement.id) || (isPlanned && state.editingPlannedMovementId === movement.id)) list.append(movementForm(state, render, movement, { planned: isPlanned }));
   }
   fragment.append(list); if (state.addingMovement) fragment.append(modal("Nuovo movimento", movementForm(state, render, null), () => { state.addingMovement = false; render(); })); if (state.addingPlannedMovement) fragment.append(modal("Nuovo previsto", movementForm(state, render, null, { planned: true }), () => { state.addingPlannedMovement = false; render(); })); return fragment;
+}
+
+export function movementListDetails(movement, categoryName) {
+  const category = categoryName ?? "Categoria archiviata";
+  const description = typeof movement.description === "string" ? movement.description.trim() : "";
+  const typeLabel = movement.kind === "income" ? "Entrata" : ({ fixed: "Fissa", variable: "Variabile", extraordinary: "Straordinaria" }[movement.expenseType] ?? "Uscita");
+  return { title: description || category, category, typeLabel, showCategory: Boolean(description) };
+}
+
+export function plannedWealthVariation(netCents) {
+  if (!Number.isSafeInteger(netCents)) throw new TypeError("Netto previsto non valido.");
+  return { absoluteCents: Math.abs(netCents), sign: netCents > 0 ? "+" : netCents < 0 ? "−" : "", tone: netCents > 0 ? "positive" : netCents < 0 ? "negative" : "neutral" };
 }
 
 function movementTabs(state, render) {
