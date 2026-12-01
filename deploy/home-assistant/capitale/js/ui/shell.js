@@ -1,10 +1,10 @@
 import { STORE } from "../db/schema.js";
-import { formatCivilDate, todayCivilDate } from "../domain/date.js";
+import { defaultCivilDateForMonth, formatCivilDate, todayCivilDate } from "../domain/date.js";
 import { formatEuro, parseEuroToCents } from "../domain/money.js";
 import { assertPosition } from "../domain/validation.js";
 import { assertMovement, assertPlannedMovement, assertRecurringPlannedMovement } from "../domain/validation.js";
 import { calculateInvestmentHistory, calculateInvestmentPerformance, calculateWealthAllocation, calculateWealthHistory, calculateWealthSummary, calculateWealthVariation, WEALTH_TYPE_LABELS } from "../domain/wealth.js";
-import { calculateMonthlyHistory, calculateMonthlySummary, calculatePlannedMonthlySummary } from "../domain/movements.js";
+import { calculateMonthlyHistory, calculateMonthlyProjection, calculateMonthlySummary, calculatePlannedMonthlySummary } from "../domain/movements.js";
 import { createBackup, restoreBackup, validateBackup } from "../backup/backup.js";
 import { decryptBackup, encryptBackup } from "../backup/crypto.js";
 import { movementsCsv, plannedMovementsCsv, positionsCsv } from "../backup/csv.js";
@@ -77,6 +77,8 @@ function homeView(state, render) {
   const wealth = element("section", "hero-card");
   wealth.append(element("p", "card-label", "Patrimonio totale"), element("strong", "hero-value", hidden(state, latestSnapshot ? formatEuro(summary.totalCents) : "Non ancora rilevato")), element("p", "hint", latestSnapshot ? `Ultima fotografia: ${formatCivilDate(latestSnapshot.effectiveDate)}` : "Aggiungi una posizione per iniziare a tracciare il patrimonio."));
   wealth.append(element("p", "planned-detail", `Patrimonio previsto · ${hidden(state, formatEuro(summary.totalCents + planned.netCents))}`));
+  const plannedVariation = plannedWealthVariation(planned.netCents);
+  wealth.append(element("p", `planned-variation ${plannedVariation.tone}`, `${plannedVariation.sign}${hidden(state, formatEuro(plannedVariation.absoluteCents))} rispetto al patrimonio attuale`));
   if (variation) wealth.append(element("p", "metric-detail", `${variation.differenceCents >= 0 ? "+" : "−"}${hidden(state, formatEuro(Math.abs(variation.differenceCents)))} dalla fotografia del ${formatCivilDate(variation.referenceDate)}${variation.percent == null ? " · percentuale non disponibile" : ` · ${variation.percent >= 0 ? "+" : ""}${variation.percent.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`}`));
   if (allHistory.length) wealth.append(homeWealthChart(state, render, history));
   const quick = element("div", "two-column");
@@ -267,19 +269,26 @@ function bulkWealthForm(state, render) {
   return form;
 }
 function movementsView(state, render) {
-  const month = state.selectedMonth; const registeredSummary = calculateMonthlySummary(state.movements, month); const plannedSummary = calculatePlannedMonthlySummary(state.plannedMovements, month); const isPlanned = state.movementsTab === "planned"; const summary = isPlanned ? plannedSummary : registeredSummary;
+  const month = state.selectedMonth; const registeredSummary = calculateMonthlySummary(state.movements, month); const plannedSummary = calculatePlannedMonthlySummary(state.plannedMovements, month); const projection = calculateMonthlyProjection(state.movements, state.plannedMovements, month); const isPlanned = state.movementsTab === "planned"; const summary = isPlanned ? plannedSummary : registeredSummary;
   const fragment = document.createDocumentFragment();
   fragment.append(element("h1", "page-title", "Movimenti mensili"), monthSelector(state, render), movementTabs(state, render), element("p", "subtitle", isPlanned ? "Previsioni del mese selezionato, separate dai registrati." : "Totali registrati del mese selezionato."));
   const totals = element("section", "movement-totals section-card");
   totals.append(metricCard(isPlanned ? "Entrate previste" : "Entrate", hidden(state, formatEuro(summary.incomeCents)), ""), metricCard(isPlanned ? "Uscite previste" : "Uscite", hidden(state, formatEuro(summary.expenseCents)), ""), metricCard(isPlanned ? "Netto previsto" : "Bilancio", hidden(state, formatEuro(isPlanned ? summary.netCents : summary.balanceCents)), ""));
   if (isPlanned) totals.classList.add("planned-totals");
+  const projectedBalance = element("section", "projected-balance-card");
+  const projectedValue = `${projection.projectedBalanceCents > 0 ? "+" : projection.projectedBalanceCents < 0 ? "−" : ""}${hidden(state, formatEuro(Math.abs(projection.projectedBalanceCents)))}`;
+  projectedBalance.append(element("p", "card-label", "Bilancio previsto del mese"), element("strong", `projected-balance-value ${projection.projectedBalanceCents > 0 ? "positive" : projection.projectedBalanceCents < 0 ? "negative" : "neutral"}`, projectedValue), element("p", "projected-balance-detail", "Bilancio registrato + netto previsto"));
   const add = button(isPlanned ? "Nuovo previsto" : "Nuovo movimento", isPlanned ? "Nuovo movimento previsto" : "Nuovo movimento", "primary-button"); add.addEventListener("click", () => { if (isPlanned) state.addingPlannedMovement = true; else state.addingMovement = true; render(); });
-  fragment.append(totals, add);
+  fragment.append(totals, projectedBalance, add);
   const list = element("section", "position-list"); list.append(element("h2", "setting-title", isPlanned ? "Previsti questo mese" : "Registrati questo mese"));
   if (!summary.movements.length) list.append(element("p", "empty-copy", isPlanned ? "Nessun movimento previsto." : "Nessun movimento registrato."));
   for (const movement of [...summary.movements].sort((left, right) => right.date.localeCompare(left.date))) {
     const row = element("article", `position-row ${isPlanned ? "planned-movement-row" : "registered-movement-row"}`); const copy = element("div"); const category = state.categories.find((item) => item.id === movement.categoryId);
-    copy.append(element("strong", "position-name", category?.name ?? "Categoria archiviata"), element("p", "metric-detail", isPlanned ? `${movement.date} · ${movement.recurringTemplateId ? "Ricorrente" : "Una tantum"}` : movement.date));
+    const details = movementListDetails(movement, category?.name);
+    const context = element("p", "movement-context");
+    if (details.showCategory) context.append(element("span", "movement-category", details.category));
+    context.append(document.createTextNode(details.typeLabel));
+    copy.append(element("strong", "position-name movement-title", details.title), context, element("p", "metric-detail", isPlanned ? `${movement.date} · ${movement.recurringTemplateId ? "Ricorrente" : "Una tantum"}` : movement.date));
     const actions = element("div", isPlanned ? "planned-row-actions" : "registered-row-actions");
     const edit = button("Modifica", `Modifica movimento ${category?.name ?? ""}`, isPlanned ? "planned-menu-button" : "registered-edit-button"); edit.addEventListener("click", () => { if (isPlanned) state.editingPlannedMovementId = movement.id; else state.editingMovementId = movement.id; render(); });
     const remove = button("Elimina", `Cancella movimento ${category?.name ?? ""}`, isPlanned ? "planned-menu-button danger-button" : "registered-menu-button danger-button"); remove.addEventListener("click", async () => { if (!window.confirm(`Cancellare definitivamente ${isPlanned ? "questo previsto" : "questo movimento"}?`)) return; await state.database.delete(isPlanned ? STORE.plannedMovements : STORE.movements, movement.id); if (isPlanned) state.editingPlannedMovementId = null; else state.editingMovementId = null; await state.refreshPositions(); });
@@ -299,6 +308,18 @@ function movementsView(state, render) {
   fragment.append(list); if (state.addingMovement) fragment.append(modal("Nuovo movimento", movementForm(state, render, null), () => { state.addingMovement = false; render(); })); if (state.addingPlannedMovement) fragment.append(modal("Nuovo previsto", movementForm(state, render, null, { planned: true }), () => { state.addingPlannedMovement = false; render(); })); return fragment;
 }
 
+export function movementListDetails(movement, categoryName) {
+  const category = categoryName ?? "Categoria archiviata";
+  const description = typeof movement.description === "string" ? movement.description.trim() : "";
+  const typeLabel = movement.kind === "income" ? "Entrata" : ({ fixed: "Fissa", variable: "Variabile", extraordinary: "Straordinaria" }[movement.expenseType] ?? "Uscita");
+  return { title: description || category, category, typeLabel, showCategory: Boolean(description) };
+}
+
+export function plannedWealthVariation(netCents) {
+  if (!Number.isSafeInteger(netCents)) throw new TypeError("Netto previsto non valido.");
+  return { absoluteCents: Math.abs(netCents), sign: netCents > 0 ? "+" : netCents < 0 ? "−" : "", tone: netCents > 0 ? "positive" : netCents < 0 ? "negative" : "neutral" };
+}
+
 function movementTabs(state, render) {
   const tabs = element("div", "movement-tabs"); tabs.setAttribute("role", "tablist");
   for (const [id, label] of [["registered", "Registrati"], ["planned", "Previsti"]]) { const tab = button(label, `Mostra movimenti ${label.toLowerCase()}`, `movement-tab${state.movementsTab === id ? " is-active" : ""}`); tab.setAttribute("role", "tab"); tab.setAttribute("aria-selected", String(state.movementsTab === id)); tab.addEventListener("click", () => { state.movementsTab = id; render(); }); tabs.append(tab); }
@@ -313,7 +334,7 @@ function monthSelector(state, render) {
 function movementForm(state, render, editing = null, { planned = false } = {}) {
   const form = element("form", "position-form"); form.append(element("h2", "setting-title", editing ? `Modifica ${planned ? "previsto" : "movimento"}` : `Nuovo ${planned ? "previsto" : "movimento"}`));
   const kind = selectField("Tipo", "kind", [["expense", "Uscita"], ["income", "Entrata"]]); const expenseType = selectField("Tipologia di spesa", "expenseType", [["fixed", "Fissa"], ["variable", "Variabile"], ["extraordinary", "Straordinaria"]]); const category = selectField("Categoria", "category", []);
-  const amount = inputField("Importo (€)", "amount", "text", "0,00"); amount.input.inputMode = "decimal"; const date = inputField("Data", "date", "date", ""); date.input.value = todayCivilDate(); const description = inputField("Descrizione (facoltativa)", "description", "text", ""); description.input.required = false;
+  const amount = inputField("Importo (€)", "amount", "text", "0,00"); amount.input.inputMode = "decimal"; const date = inputField("Data", "date", "date", ""); date.input.value = defaultCivilDateForMonth(state.selectedMonth); const description = inputField("Descrizione (facoltativa)", "description", "text", ""); description.input.required = false;
   const error = element("p", "form-error"); error.setAttribute("role", "alert"); const submit = button(editing ? "Salva modifiche" : "Salva movimento", editing ? "Salva modifiche" : "Salva movimento", "primary-button"); submit.type = "submit";
   const updateCategories = () => { const isExpense = kind.input.value === "expense"; expenseType.wrapper.hidden = !isExpense; expenseType.input.required = isExpense; category.input.replaceChildren(); const available = state.categories.filter((item) => !item.archived && item.kind === kind.input.value && (!isExpense || item.expenseType === expenseType.input.value)); for (const item of available) { const option = document.createElement("option"); option.value = item.id; option.textContent = item.name; category.input.append(option); } };
   kind.input.addEventListener("change", updateCategories); expenseType.input.addEventListener("change", updateCategories);

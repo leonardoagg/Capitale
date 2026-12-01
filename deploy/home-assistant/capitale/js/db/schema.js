@@ -1,5 +1,7 @@
 export const DB_NAME = "capitale";
-export const DB_VERSION = 2;
+// Distinto dalla versione dell'app (package.json) e dal formato dei backup.
+export const DB_SCHEMA_VERSION = 2;
+export const DB_VERSION = DB_SCHEMA_VERSION;
 
 export const STORE = Object.freeze({
   positions: "positions",

@@ -48,7 +48,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 
 **Obiettivo:** inserimento manuale rapido di entrate/uscite, consultazione mese per mese.
 
-- [x] Modulo Nuovo movimento: tipo, importo, tipologia spesa, categoria, data, descrizione facoltativa.
+- [x] Modulo Nuovo movimento: tipo, importo, tipologia spesa, categoria, data, descrizione facoltativa. — La data iniziale appartiene sempre al mese selezionato, così il record appena salvato aggiorna l'elenco e i KPI in vista.
 - [x] Elenco con filtri, modifica ed eliminazione; prevenzione doppio invio. — Consultazione per mese, modifica inline, conferma prima della cancellazione e pulsante disabilitato durante il salvataggio.
 - [x] Categorie personalizzabili, archiviazione senza perdere lo storico.
 - [x] Selettore mese, totali registrati, bilancio, ripartizione fisse/variabili/straordinarie.
@@ -63,6 +63,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Migrare IndexedDB in modo non distruttivo con store e indici per istanze previste e modelli ricorrenti; aggiornare backup, restore, demo e CSV secondo la semantica definita. — Schema 2, backup v2 compatibile con v1 e demo separata aggiornati.
 - [x] Implementare dominio: validazione condivisa, totali previsti, netto previsto, giorno finale del mese e generazione idempotente limitata al mese corrente.
 - [x] Aggiungere nella schermata Movimenti le schede Registrati/Previsti, CRUD delle istanze, totali previsti e conversione atomica «Registra».
+- [x] Aggiungere il KPI «Bilancio previsto del mese» = bilancio registrato + netto previsto, in una scheda arancione distinta dai totali registrati. — Calcolo in centesimi, test di confine mensile e presentazione separata verificati il 2026-12-01.
 - [x] Aggiungere Impostazioni → Movimenti previsti ricorrenti: CRUD modelli, attivazione/disattivazione e azione rapida dall'istanza.
 - [x] Mostrare in Home, in arancione, Patrimonio previsto = patrimonio totale + netto previsto, senza includere movimenti registrati.
 - [x] Testare una tantum, ricorrenze 29–31, creazione nel mese corrente, assenza di futuro/backfill, idempotenza, conversione, indipendenza, migrazione e backup/restore. — 46 test automatici superati il 2026-11-30; demo browser desktop verificata.

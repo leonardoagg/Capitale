@@ -13,6 +13,43 @@
   font-variant-numeric: tabular-nums;
 }
 
+.planned-variation {
+  margin: 2px 0 0;
+  font-size: .78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.planned-variation.positive { color: var(--gain); }
+.planned-variation.negative { color: var(--loss); }
+.planned-variation.neutral { color: var(--muted); }
+
+.projected-balance-card {
+  padding: 15px 18px;
+  border: 1px solid #765d35;
+  border-radius: var(--radius);
+  background: #2d271c;
+}
+
+.projected-balance-card .card-label,
+.projected-balance-detail { color: var(--info); }
+
+.projected-balance-value {
+  display: block;
+  margin-top: 2px;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.projected-balance-value.positive { color: var(--gain); }
+.projected-balance-value.negative { color: var(--loss); }
+.projected-balance-value.neutral { color: var(--text); }
+
+.projected-balance-detail {
+  margin: 3px 0 0;
+  font-size: .78rem;
+}
+
 .movement-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -46,6 +83,29 @@
 .registered-movement-row {
   align-items: center;
   padding: 13px 14px;
+}
+
+.movement-title { display: block; }
+
+.movement-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 700;
+}
+
+.movement-category {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card-raised);
+  color: var(--text);
+  padding: 2px 7px;
+  font-size: .72rem;
+  line-height: 1.25;
 }
 
 .planned-row-actions {

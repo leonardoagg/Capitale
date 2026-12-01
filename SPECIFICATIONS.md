@@ -90,7 +90,7 @@ Registro manuale di entrate e uscite, separato dal patrimonio. I Movimenti regis
 | Importo | Positivo, in euro, obbligatorio, due decimali al massimo |
 | Tipologia di spesa | Obbligatoria per uscite: fissa, variabile, straordinaria |
 | Categoria | Selezionabile tra le categorie compatibili con il tipo |
-| Data | Data civile, precompilata con oggi, modificabile |
+| Data | Data civile, modificabile; precompilata con oggi nel mese corrente e con lo stesso giorno (o l'ultimo valido) nel mese selezionato quando si consulta un altro mese |
 | Descrizione | Facoltativa |
 
 Non richiedere il conto di provenienza/destinazione. Consentire modifica ed eliminazione con conferma, registrazione di spese cumulative (es. spesa settimanale) tramite il normale inserimento manuale. Un nuovo movimento deve essere inseribile con pochi tocchi; tastiera decimale e formato locale. Nessun doppio salvataggio involontario.
@@ -114,6 +114,7 @@ Le tre macro-tipologie di uscita restano fisse. Le sottocategorie sono personali
 - Totale entrate = somma importi dei movimenti di tipo entrata del mese selezionato.
 - Totale uscite = somma importi delle uscite del mese selezionato, espressa come grandezza positiva; mostrare segno negativo nelle singole righe ove utile.
 - Bilancio mensile registrato = entrate − uscite. Può essere positivo, nullo o negativo. Non definirlo saldo bancario o risparmio effettivo.
+- Bilancio previsto del mese = bilancio mensile registrato + netto previsto del mese (entrate previste − uscite previste). È una proiezione informativa mostrata in una scheda arancione distinta sotto i totali; non è un saldo bancario, non modifica il Patrimonio e non sostituisce il bilancio registrato.
 - Ripartizione delle uscite in fisse, variabili, straordinarie, con importi e percentuali sul totale uscite. Se il totale è zero, mostrare stato vuoto, non NaN.
 - Elenco cronologico dal più recente, filtro Tutti / Entrate / Fisse / Variabili / Straordinarie. I filtri agiscono sull'elenco senza cambiare i totali mensili generali, salvo indicazione esplicita.
 - Modifica della data sposta il movimento al mese corretto; i riepiloghi si aggiornano subito dopo il commit.

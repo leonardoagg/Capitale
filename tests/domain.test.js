@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { formatEuro, parseEuroToCents, sumCents } from "../js/domain/money.js";
-import { isCivilDate, todayCivilDate } from "../js/domain/date.js";
+import { defaultCivilDateForMonth, isCivilDate, todayCivilDate } from "../js/domain/date.js";
 import { assertMovement, assertPosition } from "../js/domain/validation.js";
 
 test("gestisce importi italiani in centesimi interi", () => {
@@ -18,6 +18,14 @@ test("mantiene date civili senza slittamenti UTC", () => {
   assert.equal(isCivilDate("2024-02-29"), true);
   assert.equal(isCivilDate("2025-02-29"), false);
   assert.equal(todayCivilDate(new Date("2026-11-27T23:30:00+01:00")), "2026-11-27");
+});
+
+test("precompila il giorno corretto nel mese selezionato", () => {
+  const now = new Date("2026-03-31T12:00:00.000Z");
+  assert.equal(defaultCivilDateForMonth("2026-03", now), "2026-03-31");
+  assert.equal(defaultCivilDateForMonth("2026-02", now), "2026-02-28");
+  assert.equal(defaultCivilDateForMonth("2028-02", now), "2028-02-29");
+  assert.throws(() => defaultCivilDateForMonth("2026-13", now), /Mese non valido/);
 });
 
 test("rifiuta movimenti e posizioni non validi", () => {

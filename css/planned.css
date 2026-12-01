@@ -24,6 +24,32 @@
 .planned-variation.negative { color: var(--loss); }
 .planned-variation.neutral { color: var(--muted); }
 
+.projected-balance-card {
+  padding: 15px 18px;
+  border: 1px solid #765d35;
+  border-radius: var(--radius);
+  background: #2d271c;
+}
+
+.projected-balance-card .card-label,
+.projected-balance-detail { color: var(--info); }
+
+.projected-balance-value {
+  display: block;
+  margin-top: 2px;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.projected-balance-value.positive { color: var(--gain); }
+.projected-balance-value.negative { color: var(--loss); }
+.projected-balance-value.neutral { color: var(--text); }
+
+.projected-balance-detail {
+  margin: 3px 0 0;
+  font-size: .78rem;
+}
+
 .movement-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;

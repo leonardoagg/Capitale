@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateMonthlyHistory, calculateMonthlySummary, calculatePlannedMonthlySummary, plannedInstanceFromTemplate, recurringDateForMonth } from "../js/domain/movements.js";
+import { calculateMonthlyHistory, calculateMonthlyProjection, calculateMonthlySummary, calculatePlannedMonthlySummary, plannedInstanceFromTemplate, recurringDateForMonth } from "../js/domain/movements.js";
 import { movementListDetails, plannedWealthVariation } from "../js/ui/shell.js";
 
 test("calcola il bilancio mensile registrato senza toccare il patrimonio", () => {
@@ -49,6 +49,12 @@ test("calcola i previsti senza mescolarli ai movimenti registrati", () => {
     { kind: "expense", amountCents: 1, date: "2026-03-01" }
   ], "2026-02");
   assert.deepEqual(summary, { incomeCents: 200000, expenseCents: 75000, netCents: 125000, movements: [{ kind: "income", amountCents: 200000, date: "2026-02-01" }, { kind: "expense", amountCents: 75000, date: "2026-02-28" }] });
+});
+
+test("calcola il bilancio previsto come registrato più netto previsto, nello stesso mese", () => {
+  const movements = [{ kind: "income", amountCents: 200000, date: "2026-02-01" }, { kind: "expense", amountCents: 60000, date: "2026-02-02" }, { kind: "expense", amountCents: 1, date: "2026-03-01" }];
+  const planned = [{ kind: "income", amountCents: 30000, date: "2026-02-15" }, { kind: "expense", amountCents: 45000, date: "2026-02-28" }, { kind: "expense", amountCents: 1, date: "2026-01-31" }];
+  assert.deepEqual(calculateMonthlyProjection(movements, planned, "2026-02"), { registeredBalanceCents: 140000, plannedNetCents: -15000, projectedBalanceCents: 125000 });
 });
 
 test("adatta i giorni ricorrenti alla fine del mese senza slittare", () => {

@@ -12,6 +12,16 @@ export function todayCivilDate(now = new Date()) {
   return offsetDate.toISOString().slice(0, 10);
 }
 
+export function defaultCivilDateForMonth(month, now = new Date()) {
+  if (typeof month !== "string" || !/^\d{4}-\d{2}$/.test(month)) throw new TypeError("Mese non valido");
+  const [year, monthNumber] = month.split("-").map(Number);
+  if (monthNumber < 1 || monthNumber > 12) throw new TypeError("Mese non valido");
+  const today = todayCivilDate(now);
+  if (today.startsWith(`${month}-`)) return today;
+  const lastDay = new Date(year, monthNumber, 0).getDate();
+  return `${month}-${String(Math.min(Number(today.slice(-2)), lastDay)).padStart(2, "0")}`;
+}
+
 export function formatCivilDate(value) {
   if (!isCivilDate(value)) return "—";
   const [year, month, day] = value.split("-").map(Number);

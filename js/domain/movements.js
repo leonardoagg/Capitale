@@ -27,6 +27,12 @@ export function calculatePlannedMonthlySummary(movements, month) {
   return { incomeCents: summary.incomeCents, expenseCents: summary.expenseCents, netCents: summary.balanceCents, movements: summary.movements };
 }
 
+export function calculateMonthlyProjection(movements, plannedMovements, month) {
+  const registered = calculateMonthlySummary(movements, month);
+  const planned = calculatePlannedMonthlySummary(plannedMovements, month);
+  return { registeredBalanceCents: registered.balanceCents, plannedNetCents: planned.netCents, projectedBalanceCents: registered.balanceCents + planned.netCents };
+}
+
 export function recurringDateForMonth(month, dayOfMonth) {
   if (!/^\d{4}-\d{2}$/.test(month) || !Number.isInteger(dayOfMonth) || dayOfMonth < 1 || dayOfMonth > 31) throw new TypeError("Mese o giorno ricorrente non valido");
   const [year, monthNumber] = month.split("-").map(Number);
