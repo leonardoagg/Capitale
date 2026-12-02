@@ -22,6 +22,48 @@ export function calculateMonthlyHistory(movements) {
   return [...months.values()].sort((left, right) => left.month.localeCompare(right.month)).map((totals) => ({ ...totals, balanceCents: totals.incomeCents - totals.expenseCents }));
 }
 
+export function monthlyBalanceYears(history, currentMonth) {
+  const currentYear = Number(currentMonth.slice(0, 4));
+  const firstYear = Math.min(Number(history[0]?.month.slice(0, 4) ?? currentYear), currentYear);
+  return Array.from({ length: currentYear - firstYear + 1 }, (_, index) => String(currentYear - index).padStart(4, "0"));
+}
+
+export function calculateMonthlyBalancePeriod(history, period, currentMonth) {
+  const firstMonth = history[0]?.month;
+  if (!firstMonth || firstMonth > currentMonth) {
+    return { months: [], totalCents: 0, averageCents: null };
+  }
+
+  const currentYear = currentMonth.slice(0, 4);
+  const monthCount = { last1: 12, last2: 24, last3: 36 }[period];
+  let start = period === "all" ? firstMonth : `${period}-01`;
+  if (monthCount) {
+    const startDate = new Date(`${currentMonth}-01T00:00:00Z`);
+    startDate.setUTCMonth(startDate.getUTCMonth() - monthCount + 1);
+    start = startDate.toISOString().slice(0, 7);
+  }
+  const end = /^\d{4}$/.test(period) && period < currentYear ? `${period}-12` : currentMonth;
+  const balances = new Map(history.map(({ month, balanceCents }) => [month, balanceCents]));
+  const months = [];
+  let coveredMonths = 0;
+  let [year, monthNumber] = start.split("-").map(Number);
+  for (let month = start; month <= end;) {
+    months.push({ month, balanceCents: balances.get(month) ?? null });
+    if (month >= firstMonth) coveredMonths++;
+    if (monthNumber === 12) {
+      year++;
+      monthNumber = 0;
+    }
+    monthNumber++;
+    month = `${String(year).padStart(4, "0")}-${String(monthNumber).padStart(2, "0")}`;
+  }
+
+  const totalCents = sumCents(months.map(({ balanceCents }) => balanceCents ?? 0));
+  const averageMagnitude = coveredMonths ? Math.round(Math.abs(totalCents) / coveredMonths) : null;
+  const averageCents = totalCents < 0 && averageMagnitude ? -averageMagnitude : averageMagnitude;
+  return { months, totalCents, averageCents };
+}
+
 export function calculatePlannedMonthlySummary(movements, month) {
   const summary = calculateMonthlySummary(movements, month);
   return { incomeCents: summary.incomeCents, expenseCents: summary.expenseCents, netCents: summary.balanceCents, movements: summary.movements };

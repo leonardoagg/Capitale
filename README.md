@@ -25,7 +25,7 @@ Capitale è una PWA locale per la gestione personale di patrimonio e movimenti m
 ### Home e analisi
 
 - Panoramica di patrimonio, liquidità, investimenti e movimenti del mese.
-- Patrimonio previsto, calcolato esclusivamente dal netto dei movimenti previsti.
+- Patrimonio previsto a fine mese, calcolato esclusivamente dal netto dei movimenti previsti.
 - Cinque grafici SVG locali: andamento e distribuzione patrimonio, andamento investimenti, entrate/uscite mensili e suddivisione delle spese.
 - Nessuna dipendenza runtime da Chart.js, CDN o font remoti.
 
