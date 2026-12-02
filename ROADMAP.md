@@ -27,7 +27,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Navigazione Home / Patrimonio / Movimenti / Analisi, Impostazioni dalla Home. — Verificata in browser locale il 2026-11-27.
 - [x] Predisporre layout dei cinque contesti senza mostrare dati fittizi in produzione.
 - [x] Gestire safe area, scroll, tastiera, contrasto, focus, reduced-motion e target tattili. — Verifica su Safari/iPhone reale pendente.
-- [x] Verificare layout su viewport mobile rappresentative e desktop. — 2026-12-02: cinque schermate controllate a 320, 390 e 1280 px senza overflow orizzontale. Dettagli in `docs/m2-interface.md`.
+- [x] Verificare layout su viewport mobile rappresentative e desktop. — 2026-12-02: cinque schermate controllate a 320, 390 e 1280 px senza overflow orizzontale. Ridisegnate anche Patrimonio, Movimenti, Analisi e Impostazioni. Percorsi provati in `docs/m2-interface.md`.
 
 **Gate:** tutte le schermate raggiungibili, navigazione coerente, niente overflow orizzontale o controlli essenziali coperti. Nessun pulsante presentato come funzionante quando non lo è ancora.
 

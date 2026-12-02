@@ -1,10 +1,11 @@
-const CACHE_NAME = "capitale-shell-v58";
+const CACHE_NAME = "capitale-shell-v60";
 const APP_SHELL = [
   "./index.html",
   "./demo.html",
   "./manifest.webmanifest",
   "./css/app.css",
   "./css/dashboard.css",
+  "./css/sections.css",
   "./assets/rosette.svg",
   "./js/ui/graphics.js",
   "./css/forms.css",

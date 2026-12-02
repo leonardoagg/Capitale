@@ -33,7 +33,7 @@ test("la shell offline serve la demo e le risorse grafiche dal proprio sottoperc
     handlers.get("fetch")({ request: { url, method: "GET", mode }, respondWith: (promise) => { response = promise; } });
     return response;
   }
-  for (const path of ["demo.html", "index.html", "css/dashboard.css", "assets/rosette.svg", "js/ui/graphics.js"]) {
+  for (const path of ["demo.html", "index.html", "css/dashboard.css", "css/sections.css", "assets/rosette.svg", "js/ui/graphics.js"]) {
     assert.equal(await offline(scope + path), scope + path);
   }
   assert.equal(await offline(scope), scope + "index.html");

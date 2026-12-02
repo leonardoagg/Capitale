@@ -1,4 +1,4 @@
-import { icon, svgNode, wealthPlotPoints } from "./graphics.js";
+import { icon, svgNode, timelineAxis, wealthPlotPoints } from "./graphics.js";
 import { STORE } from "../db/schema.js";
 import { defaultCivilDateForMonth, formatCivilDate, todayCivilDate } from "../domain/date.js";
 import { formatEuro, parseEuroToCents } from "../domain/money.js";
@@ -16,7 +16,7 @@ const NAV_ITEMS = [["home", "Home"], ["wealth", "Patrimonio"], ["movements", "Mo
 
 export function renderShell(root, { database, demo = false }) {
   if (!database) return renderFatalError(root, new Error("Non è possibile inizializzare l’archivio locale su questo dispositivo."));
-  const state = { demo, current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], plannedMovements: [], recurringPlannedMovements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingPlannedMovementId: null, editingRecurringTemplateId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, addingPlannedMovement: false, movementsTab: "registered", bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, recurringPlannedPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", storageProtection: null, database };
+  const state = { demo, current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], plannedMovements: [], recurringPlannedMovements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingPlannedMovementId: null, editingRecurringTemplateId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, addingPlannedMovement: false, movementsTab: "registered", analysisSection: "wealth", bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, recurringPlannedPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", storageProtection: null, database };
   const render = () => root.replaceChildren(createApp(state, render));
   state.refreshPositions = async () => { [state.positions, state.snapshots, state.snapshotItems, state.movements, state.plannedMovements, state.recurringPlannedMovements, state.categories, state.settings] = await Promise.all([database.getAll(STORE.positions), database.getAll(STORE.snapshots), database.getAll(STORE.snapshotItems), database.getAll(STORE.movements), database.getAll(STORE.plannedMovements), database.getAll(STORE.recurringPlannedMovements), database.getAll(STORE.categories), database.getAll(STORE.settings)]); render(); };
   state.initialize = async () => { state.storageProtection = await getStorageProtectionStatus(); await database.materializeRecurringPlannedMovements({ month: state.selectedMonth, createId }); state.pinRecord = await database.get(STORE.security, "pin"); state.locked = Boolean(state.pinRecord); state.ready = true; await state.refreshPositions(); };
@@ -241,15 +241,31 @@ function homeWealthChart(state, render, history) {
 
 function wealthView(state, render) {
   const fragment = document.createDocumentFragment();
-  fragment.append(element("h1", "page-title", "Patrimonio"), element("p", "subtitle", "Valori aggiornati manualmente, separati dai movimenti."));
-  const summary = calculateWealthSummary(state.positions);
-  const card = element("section", "section-card");
-  card.append(element("p", "card-label", "Totale attuale"), element("strong", "hero-value", hidden(state, formatEuro(summary.totalCents))), element("p", "hint", `${state.positions.filter((position) => position.status !== "archived").length} posizioni attive`));
-  const update = button("Aggiorna patrimonio", "Aggiorna tutte le posizioni", "secondary-button"); update.addEventListener("click", () => { state.bulkWealthUpdate = true; render(); });
-  const history = button("Storico", "Apri storico patrimoniale", "secondary-button"); history.addEventListener("click", () => { state.historyPanel = true; render(); });
-  const add = button("Aggiungi posizione", "Aggiungi posizione", "primary-button"); add.addEventListener("click", () => { state.addingPosition = true; render(); });
-  const actions = element("div", "form-actions"); actions.append(update, history, add);
-  fragment.append(card, actions, positionList(state, render)); if (state.addingPosition) fragment.append(modal("Aggiungi posizione", positionForm(state, render, null), () => { state.addingPosition = false; render(); })); if (state.bulkWealthUpdate) fragment.append(modal("Aggiorna patrimonio", bulkWealthForm(state, render), () => { state.bulkWealthUpdate = false; render(); })); if (state.historyPanel) fragment.append(modal("Storico patrimonio", wealthHistoryPanel(state, render), () => { state.historyPanel = false; state.editingSnapshotId = null; render(); })); if (state.viewingPositionId) { const position = state.positions.find((item) => item.id === state.viewingPositionId); if (position) fragment.append(modal(position.name, positionDetailPanel(state, render, position), () => { state.viewingPositionId = null; render(); })); }
+  const active = state.positions.filter((position) => position.status !== "archived");
+  const summary = calculateWealthSummary(active);
+  const add = button("Aggiungi posizione", "Aggiungi posizione", "primary-button quick-add");
+  add.prepend(icon("plus"));
+  add.addEventListener("click", () => { state.addingPosition = true; render(); });
+  const heading = element("header", "section-heading");
+  heading.append(element("h1", "page-title", "Patrimonio"), add);
+
+  const card = element("section", "portfolio-card");
+  const balance = element("div", "portfolio-balance");
+  balance.append(element("h2", "overline", "Totale attuale"), element("strong", "balance-figure", hidden(state, formatEuro(summary.totalCents))), element("p", "portfolio-caption", active.length === 1 ? "1 posizione attiva" : `${active.length} posizioni attive`));
+  const split = element("div", "portfolio-split");
+  split.append(metricCard("Liquidità", hidden(state, formatEuro(summary.liquidityCents))), metricCard("Investimenti", hidden(state, formatEuro(summary.investmentValueCents))));
+  const toolbar = element("div", "portfolio-tools");
+  const update = button("Aggiorna valori", "Aggiorna tutte le posizioni", "tool-button");
+  update.prepend(icon("repeat"));
+  update.disabled = !active.length;
+  update.addEventListener("click", () => { state.bulkWealthUpdate = true; render(); });
+  const history = button("Storico", "Apri storico patrimoniale", "tool-button");
+  history.prepend(icon("calendar"));
+  history.addEventListener("click", () => { state.historyPanel = true; render(); });
+  toolbar.append(update, history);
+  card.append(balance, split, toolbar);
+  fragment.append(heading, card, positionList(state, render));
+  if (state.addingPosition) fragment.append(modal("Aggiungi posizione", positionForm(state, render, null), () => { state.addingPosition = false; render(); })); if (state.bulkWealthUpdate) fragment.append(modal("Aggiorna patrimonio", bulkWealthForm(state, render), () => { state.bulkWealthUpdate = false; render(); })); if (state.historyPanel) fragment.append(modal("Storico patrimonio", wealthHistoryPanel(state, render), () => { state.historyPanel = false; state.editingSnapshotId = null; render(); })); if (state.viewingPositionId) { const position = state.positions.find((item) => item.id === state.viewingPositionId); if (position) fragment.append(modal(position.name, positionDetailPanel(state, render, position), () => { state.viewingPositionId = null; render(); })); }
   return fragment;
 }
 
@@ -307,21 +323,31 @@ function snapshotCorrectionForm(state, render, snapshot) {
 }
 
 function positionList(state, render) {
-  const list = element("section", "position-list");
+  const list = element("section", "holdings");
   const active = state.positions.filter((position) => position.status !== "archived");
-  if (!active.length) { list.append(element("p", "empty-copy", "Nessuna posizione registrata.")); return list; }
-  for (const type of ["checking", "deposit", "cash", "etf", "bond"]) {
-    const positions = active.filter((position) => position.type === type);
+  if (!active.length) {
+    list.append(element("p", "ledger-empty", "Nessuna posizione attiva. Aggiungi un conto o un investimento per iniziare."));
+    return list;
+  }
+  for (const [label, types] of [["Liquidità", ["checking", "deposit", "cash"]], ["Investimenti", ["etf", "bond"]]]) {
+    const positions = active.filter((position) => types.includes(position.type));
     if (!positions.length) continue;
-    list.append(element("h2", "setting-title", positionTypeLabel(type)));
+    const group = element("section", "holding-group");
+    group.append(element("h2", "dashboard-title", label));
     for (const position of positions) {
-    const row = element("article", "position-row"); const copy = element("div");
-    copy.append(element("strong", "position-name", position.name), element("p", "metric-detail", positionTypeLabel(position.type)));
-    const actions = element("div", "position-actions"); const detail = button("Dettagli", `Dettagli ${position.name}`, "text-button");
-    detail.addEventListener("click", () => { state.viewingPositionId = position.id; render(); });
-    actions.append(element("strong", "position-value", hidden(state, formatEuro(position.currentValueCents))), detail); row.append(copy, actions); list.append(row);
-    if (state.editingPositionId === position.id) list.append(positionForm(state, render, position));
+      const row = button("", `Dettagli ${position.name}`, "holding-row");
+      const badge = element("span", `row-glyph tone-${position.type}`);
+      badge.append(icon(position.type === "etf" ? "analysis" : position.type));
+      const copy = element("span", "row-copy");
+      copy.append(element("strong", "", position.name), element("small", "", [positionTypeLabel(position.type), position.institution].filter(Boolean).join(" · ")));
+      const amount = hidden(state, formatEuro(position.currentValueCents));
+      row.setAttribute("aria-description", `${copy.lastChild.textContent}. ${amount}`);
+      row.append(badge, copy, element("strong", "row-amount", amount), icon("forward"));
+      row.addEventListener("click", () => { state.viewingPositionId = position.id; render(); });
+      group.append(row);
+      if (state.editingPositionId === position.id) group.append(positionForm(state, render, position));
     }
+    list.append(group);
   }
   return list;
 }
@@ -329,7 +355,11 @@ function positionList(state, render) {
 function positionDetailPanel(state, render, position) {
   const panel = element("section", "backup-panel");
   const values = [["Tipo", positionTypeLabel(position.type)], ["Valore attuale", hidden(state, formatEuro(position.currentValueCents))], ["Banca / broker", position.institution], ["ISIN", position.isin], ["Deposito", position.type === "deposit" ? position.depositType === "locked" ? "Vincolato" : "Libero" : null], ["Tasso informativo", position.interestRate], ["Capitale investito", ["etf", "bond"].includes(position.type) ? hidden(state, formatEuro(position.investedCapitalCents ?? 0)) : null], ["Cedola", position.coupon], ["Scadenza", position.maturityDate ? formatCivilDate(position.maturityDate) : null], ["Ultima rilevazione", position.valuedOn ? formatCivilDate(position.valuedOn) : null]];
-  for (const [label, value] of values) if (value != null && value !== "") panel.append(element("p", "metric-detail", `${label}: ${value}`));
+  const info = element("dl", "position-facts");
+  for (const [label, value] of values) {
+    if (value != null && value !== "") info.append(element("dt", "", label), element("dd", "", value));
+  }
+  panel.append(info);
   const edit = button("Modifica posizione", `Modifica ${position.name}`, "primary-button"); edit.addEventListener("click", () => { state.viewingPositionId = null; state.editingPositionId = position.id; render(); }); panel.append(edit); return panel;
 }
 
@@ -398,24 +428,39 @@ function bulkWealthForm(state, render) {
 function movementsView(state, render) {
   const month = state.selectedMonth; const registeredSummary = calculateMonthlySummary(state.movements, month); const plannedSummary = calculatePlannedMonthlySummary(state.plannedMovements, month); const projection = calculateMonthlyProjection(state.movements, state.plannedMovements, month); const isPlanned = state.movementsTab === "planned"; const summary = isPlanned ? plannedSummary : registeredSummary;
   const fragment = document.createDocumentFragment();
-  fragment.append(element("h1", "page-title", "Movimenti mensili"), monthSelector(state, render), movementTabs(state, render), element("p", "subtitle", isPlanned ? "Previsioni del mese selezionato, separate dai registrati." : "Totali registrati del mese selezionato."));
-  const totals = element("section", "movement-totals section-card");
-  totals.append(metricCard(isPlanned ? "Entrate previste" : "Entrate", hidden(state, formatEuro(summary.incomeCents)), ""), metricCard(isPlanned ? "Uscite previste" : "Uscite", hidden(state, formatEuro(summary.expenseCents)), ""), metricCard(isPlanned ? "Netto previsto" : "Bilancio", hidden(state, formatEuro(isPlanned ? summary.netCents : summary.balanceCents)), ""));
-  if (isPlanned) totals.classList.add("planned-totals");
+  const heading = element("header", "section-heading");
+  heading.append(element("h1", "page-title", "Movimenti"), monthSelector(state, render));
+  const totals = element("section", `flow-card${isPlanned ? " flow-planned" : ""}`);
+  const balance = element("div", "flow-balance");
+  const cents = isPlanned ? summary.netCents : summary.balanceCents;
+  balance.append(element("h2", "overline", isPlanned ? "Netto previsto" : "Bilancio registrato"), element("strong", "balance-figure", hidden(state, formatEuro(cents, { signDisplay: "exceptZero" }))));
+  const sides = element("div", "flow-sides");
+  for (const [label, amount, glyph] of [["Entrate", summary.incomeCents, "income"], ["Uscite", summary.expenseCents, "expense"]]) {
+    const item = metricCard(isPlanned ? `${label} previste` : label, hidden(state, formatEuro(amount)));
+    item.prepend(icon(glyph));
+    sides.append(item);
+  }
+  totals.append(balance, sides);
+  fragment.append(heading, movementTabs(state, render), totals);
   const projectedBalance = element("section", "projected-balance-card");
   const projectedValue = `${projection.projectedBalanceCents > 0 ? "+" : projection.projectedBalanceCents < 0 ? "−" : ""}${hidden(state, formatEuro(Math.abs(projection.projectedBalanceCents)))}`;
   projectedBalance.append(element("p", "card-label", "Bilancio previsto del mese"), element("strong", `projected-balance-value ${projection.projectedBalanceCents > 0 ? "positive" : projection.projectedBalanceCents < 0 ? "negative" : "neutral"}`, projectedValue), element("p", "projected-balance-detail", "Bilancio registrato + netto previsto"));
   const add = button(isPlanned ? "Nuovo previsto" : "Nuovo movimento", isPlanned ? "Nuovo movimento previsto" : "Nuovo movimento", "primary-button"); add.addEventListener("click", () => { if (isPlanned) state.addingPlannedMovement = true; else state.addingMovement = true; render(); });
-  fragment.append(totals, projectedBalance, add);
-  const list = element("section", "position-list"); list.append(element("h2", "setting-title", isPlanned ? "Previsti questo mese" : "Registrati questo mese"));
-  if (!summary.movements.length) list.append(element("p", "empty-copy", isPlanned ? "Nessun movimento previsto." : "Nessun movimento registrato."));
+  add.className = "primary-button quick-add";
+  add.prepend(icon("plus"));
+  fragment.append(projectedBalance);
+  const list = element("section", "movement-ledger");
+  const listHeading = element("div", "ledger-heading");
+  listHeading.append(element("h2", "dashboard-title", isPlanned ? "Previsti questo mese" : "Registrati questo mese"), add);
+  list.append(listHeading);
+  if (!summary.movements.length) list.append(element("p", "ledger-empty", isPlanned ? "Nessun movimento previsto." : "Nessun movimento registrato."));
   for (const movement of [...summary.movements].sort((left, right) => right.date.localeCompare(left.date))) {
     const row = element("article", `position-row ${isPlanned ? "planned-movement-row" : "registered-movement-row"}`); const copy = element("div"); const category = state.categories.find((item) => item.id === movement.categoryId);
     const details = movementListDetails(movement, category?.name);
     const context = element("p", "movement-context");
     if (details.showCategory) context.append(element("span", "movement-category", details.category));
     context.append(document.createTextNode(details.typeLabel));
-    copy.append(element("strong", "position-name movement-title", details.title), context, element("p", "metric-detail", isPlanned ? `${movement.date} · ${movement.recurringTemplateId ? "Ricorrente" : "Una tantum"}` : movement.date));
+    copy.append(element("strong", "position-name movement-title", details.title), context, element("p", "metric-detail", isPlanned ? `${formatCivilDate(movement.date)} · ${movement.recurringTemplateId ? "Ricorrente" : "Una tantum"}` : formatCivilDate(movement.date)));
     const actions = element("div", isPlanned ? "planned-row-actions" : "registered-row-actions");
     const edit = button("Modifica", `Modifica movimento ${category?.name ?? ""}`, isPlanned ? "planned-menu-button" : "registered-edit-button"); edit.addEventListener("click", () => { if (isPlanned) state.editingPlannedMovementId = movement.id; else state.editingMovementId = movement.id; render(); });
     const remove = button("Elimina", `Cancella movimento ${category?.name ?? ""}`, isPlanned ? "planned-menu-button danger-button" : "registered-menu-button danger-button"); remove.addEventListener("click", async () => { if (!window.confirm(`Cancellare definitivamente ${isPlanned ? "questo previsto" : "questo movimento"}?`)) return; await state.database.delete(isPlanned ? STORE.plannedMovements : STORE.movements, movement.id); if (isPlanned) state.editingPlannedMovementId = null; else state.editingMovementId = null; await state.refreshPositions(); });
@@ -474,43 +519,67 @@ function movementForm(state, render, editing = null, { planned = false } = {}) {
 }
 function analysisView(state, render) {
   const section = element("section", "settings-list");
-  const allHistory = calculateWealthHistory(state.snapshots, state.snapshotItems); const history = filterWealthHistory(allHistory, state.wealthRange);
-  section.append(element("h1", "page-title", "Analisi"), element("p", "subtitle", "Andamento basato sulle fotografie disponibili."));
-  if (!allHistory.length) { section.append(element("p", "empty-copy", "Nessuna fotografia patrimoniale disponibile."), movementAnalysisCard(state), expenseBreakdownAnalysisCard(state)); return section; }
-  const range = selectField("Periodo patrimonio", "wealth-range", [["1m", "Ultimo mese"], ["3m", "Ultimi 3 mesi"], ["6m", "Ultimi 6 mesi"], ["1y", "Ultimo anno"], ["all", "Tutto lo storico"]]); range.input.value = state.wealthRange; range.input.addEventListener("change", () => { state.wealthRange = range.input.value; render(); }); section.append(range.wrapper);
-  if (!history.length) { section.append(element("p", "empty-copy", "Nessuna fotografia nel periodo selezionato."), movementAnalysisCard(state), expenseBreakdownAnalysisCard(state)); return section; }
+  section.className = "analysis-layout";
+  section.append(element("h1", "page-title", "Analisi"));
+  const controls = element("div", "analysis-switch");
+  controls.setAttribute("role", "group");
+  controls.setAttribute("aria-label", "Ambito delle analisi");
+  for (const [key, label] of [["wealth", "Patrimonio"], ["movements", "Movimenti"]]) {
+    const choice = button(label, `Analisi ${label.toLowerCase()}`, "analysis-choice");
+    choice.prepend(icon(key));
+    choice.setAttribute("aria-pressed", String(key === state.analysisSection));
+    choice.addEventListener("click", () => {
+      state.analysisSection = key;
+      render();
+      document.querySelector(".analysis-choice[aria-pressed=true]")?.focus({ preventScroll: true });
+    });
+    controls.append(choice);
+  }
+  section.append(controls);
+  if (state.analysisSection === "movements") {
+    const expenses = expenseBreakdownAnalysisCard(state);
+    expenses.prepend(monthSelector(state, render));
+    section.append(movementAnalysisCard(state), expenses);
+    return section;
+  }
+  const allHistory = calculateWealthHistory(state.snapshots, state.snapshotItems);
+  const history = filterWealthHistory(allHistory, state.wealthRange);
+  if (!allHistory.length) { section.append(element("p", "empty-copy", "Nessuna fotografia patrimoniale disponibile.")); return section; }
+  const range = selectField("Periodo", "wealth-range", [["1m", "Ultimo mese"], ["3m", "Ultimi 3 mesi"], ["6m", "Ultimi 6 mesi"], ["1y", "Ultimo anno"], ["all", "Tutto lo storico"]]); range.input.value = state.wealthRange; range.input.addEventListener("change", () => { state.wealthRange = range.input.value; render(); });
+  if (!history.length) { section.append(element("p", "empty-copy", "Nessuna fotografia nel periodo selezionato.")); return section; }
 
   const card = element("section", "chart-card");
-  card.append(element("h2", "setting-title", "Andamento patrimonio"));
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 480 230");
-  svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "Grafico dell'andamento del patrimonio nel tempo");
+  card.classList.add("featured-chart");
+  const chartHeading = element("div", "chart-heading");
+  chartHeading.append(element("h2", "dashboard-title", "Andamento patrimonio"), range.wrapper);
+  card.append(chartHeading, element("strong", "chart-figure", hidden(state, formatEuro(history.at(-1).totalCents))));
+  const svg = svgNode("svg", { viewBox: "0 0 360 146", role: "img", "aria-label": "Grafico dell'andamento del patrimonio nel tempo" });
   const values = history.map((item) => item.totalCents);
-  const min = Math.min(...values), max = Math.max(...values), pad = Math.max((max - min) * .1, 100);
-  const low = min - pad, high = max + pad, span = high - low;
-  const times = history.map((point) => Date.parse(`${point.effectiveDate}T12:00:00Z`)); const firstTime = times[0], lastTime = times.at(-1);
-  const x = (index) => firstTime === lastTime ? 292 : 132 + (times[index] - firstTime) * 320 / (lastTime - firstTime);
-  const y = (value) => 165 - (value - low) * 125 / span;
-  const node = (tag) => document.createElementNS("http://www.w3.org/2000/svg", tag);
+  const min = Math.min(...values), max = Math.max(...values);
+  const padding = Math.max((max - min) * .1, 100);
+  const low = min - padding, high = max + padding;
+  const ticks = timelineAxis(history.map((point) => point.effectiveDate), 85, 351);
+  const y = (value) => 112 - (value - low) / (high - low) * 92;
 
   for (const value of [low, (low + high) / 2, high]) {
-    const grid = node("line"); grid.setAttribute("x1", "132"); grid.setAttribute("x2", "452"); grid.setAttribute("y1", y(value)); grid.setAttribute("y2", y(value)); grid.setAttribute("class", "chart-grid"); svg.append(grid);
-    const label = node("text"); label.setAttribute("x", "122"); label.setAttribute("y", y(value) + 4); label.setAttribute("text-anchor", "end"); label.setAttribute("class", "chart-label"); label.textContent = state.amountsHidden ? "••••" : formatEuro(Math.round(value)); svg.append(label);
+    const label = svgNode("text", { x: 77, y: y(value) + 4, "text-anchor": "end", class: "chart-label" });
+    label.textContent = hidden(state, formatEuro(Math.round(value)));
+    svg.append(svgNode("line", { x1: 85, x2: 351, y1: y(value), y2: y(value), class: "chart-grid" }), label);
   }
-  const axis = node("line"); axis.setAttribute("x1", "132"); axis.setAttribute("x2", "452"); axis.setAttribute("y1", "165"); axis.setAttribute("y2", "165"); axis.setAttribute("class", "chart-axis"); svg.append(axis);
-  const line = node("polyline"); line.setAttribute("points", history.map((point, index) => `${x(index)},${y(point.totalCents)}`).join(" ")); line.setAttribute("fill", "none"); line.setAttribute("stroke", "#69D6A5"); line.setAttribute("stroke-width", "4"); svg.append(line);
-
-  const labelledIndexes = history.length <= 6 ? history.map((_, index) => index) : history.length <= 10 ? [0, Math.round((history.length - 1) * .25), Math.round((history.length - 1) * .5), Math.round((history.length - 1) * .75), history.length - 1] : [0, Math.round((history.length - 1) / 3), Math.round((history.length - 1) * 2 / 3), history.length - 1];
+  const points = history.map((item, index) => `${ticks[index].x},${y(item.totalCents)}`).join(" ");
+  svg.append(svgNode("polyline", { points, class: "plot-line" }));
   for (const [index, point] of history.entries()) {
-    const dot = node("circle"); dot.setAttribute("cx", x(index)); dot.setAttribute("cy", y(point.totalCents)); dot.setAttribute("r", "4"); dot.setAttribute("class", "chart-dot"); svg.append(dot);
-    if (labelledIndexes.includes(index)) {
-      const tick = node("line"); tick.setAttribute("x1", x(index)); tick.setAttribute("x2", x(index)); tick.setAttribute("y1", "165"); tick.setAttribute("y2", "171"); tick.setAttribute("class", "chart-axis"); svg.append(tick);
-      const label = node("text"); label.setAttribute("x", x(index)); label.setAttribute("y", "190"); label.setAttribute("text-anchor", history.length === 1 ? "middle" : index === 0 ? "start" : index === history.length - 1 ? "end" : "middle"); label.setAttribute("class", "chart-label"); label.textContent = shortChartDate(point.effectiveDate); svg.append(label);
+    const { x, labelled } = ticks[index];
+    svg.append(svgNode("circle", { cx: x, cy: y(point.totalCents), r: 3.2, class: "plot-point" }));
+    if (labelled) {
+      const anchor = history.length === 1 ? "middle" : index === 0 ? "start" : index === history.length - 1 ? "end" : "middle";
+      const label = svgNode("text", { x, y: 138, "text-anchor": anchor, class: "chart-label" });
+      label.textContent = shortChartDate(point.effectiveDate);
+      svg.append(label);
     }
   }
   card.append(svg, element("p", "metric-detail", state.amountsHidden ? "Importi nascosti" : `Da ${formatEuro(history[0].totalCents)} a ${formatEuro(history.at(-1).totalCents)}`));
-  section.append(card, allocationAnalysisCard(state), investmentAnalysisCard(state), movementAnalysisCard(state), expenseBreakdownAnalysisCard(state)); return section;
+  section.append(card, allocationAnalysisCard(state), investmentAnalysisCard(state)); return section;
 }
 
 function allocationAnalysisCard(state) {
@@ -533,11 +602,11 @@ function investmentAnalysisCard(state) {
   if (!history.length) { card.append(element("p", "empty-copy", "Nessun investimento presente nelle fotografie disponibili.")); return card; }
   const performance = calculateInvestmentPerformance(history); const summary = element("div", "investment-summary");
   summary.append(investmentMetric("Valore attuale", state, performance.valueCents), investmentMetric("Capitale investito", state, performance.investedCapitalCents), investmentMetric("Plus/minus non realizzata", state, performance.gainCents, performance.gainPercent));
-  const values = history.flatMap((item) => [item.valueCents, item.investedCapitalCents]); const min = Math.min(...values); const max = Math.max(...values); const pad = Math.max((max - min) * .12, 100); const low = min - pad; const high = max + pad; const span = high - low; const x = (index) => history.length === 1 ? 220 : 78 + index * 340 / (history.length - 1); const y = (value) => 158 - (value - low) * 112 / span;
+  const values = history.flatMap((item) => [item.valueCents, item.investedCapitalCents]); const min = Math.min(...values); const max = Math.max(...values); const pad = Math.max((max - min) * .12, 100); const low = min - pad; const high = max + pad; const span = high - low; const ticks = timelineAxis(history.map((item) => item.effectiveDate), 78, 418); const x = (index) => ticks[index].x; const y = (value) => 158 - (value - low) * 112 / span;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 440 214"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Confronto fra valore attuale degli investimenti e capitale investito nel tempo");
   const node = (tag) => document.createElementNS("http://www.w3.org/2000/svg", tag); for (const value of [low, (low + high) / 2, high]) { const grid = node("line"); grid.setAttribute("x1", "78"); grid.setAttribute("x2", "418"); grid.setAttribute("y1", y(value)); grid.setAttribute("y2", y(value)); grid.setAttribute("class", "chart-grid"); const label = node("text"); label.setAttribute("x", "68"); label.setAttribute("y", y(value) + 4); label.setAttribute("text-anchor", "end"); label.setAttribute("class", "chart-label"); label.textContent = state.amountsHidden ? "••••" : formatEuro(Math.round(value)); svg.append(grid, label); }
   for (const [key, color, pointClass] of [["valueCents", "#A78BDF", "investment-value-dot"], ["investedCapitalCents", "#E3B66F", "investment-capital-dot"]]) { const line = node("polyline"); line.setAttribute("points", history.map((item, index) => `${x(index)},${y(item[key])}`).join(" ")); line.setAttribute("fill", "none"); line.setAttribute("stroke", color); line.setAttribute("stroke-width", "3"); svg.append(line); for (const [index, item] of history.entries()) { const dot = node("circle"); dot.setAttribute("cx", x(index)); dot.setAttribute("cy", y(item[key])); dot.setAttribute("r", "3.5"); dot.setAttribute("class", pointClass); svg.append(dot); } }
-  for (const [index, item] of history.entries()) { const label = node("text"); label.setAttribute("x", x(index)); label.setAttribute("y", "184"); label.setAttribute("text-anchor", index === 0 ? "start" : index === history.length - 1 ? "end" : "middle"); label.setAttribute("class", "chart-label"); label.textContent = shortChartDate(item.effectiveDate); svg.append(label); }
+  for (const [index, item] of history.entries()) { if (!ticks[index].labelled) continue; const label = node("text"); label.setAttribute("x", x(index)); label.setAttribute("y", "184"); label.setAttribute("text-anchor", index === 0 ? "start" : index === history.length - 1 ? "end" : "middle"); label.setAttribute("class", "chart-label"); label.textContent = shortChartDate(item.effectiveDate); svg.append(label); }
   const legend = element("p", "chart-legend"); legend.append(colorSwatch("#A78BDF"), document.createTextNode(" Valore attuale  "), colorSwatch("#E3B66F"), document.createTextNode(" Capitale investito"));
   const period = performance.periodChangeCents == null ? "Una sola fotografia disponibile." : `${performance.periodChangeCents >= 0 ? "+" : "−"}${hidden(state, formatEuro(Math.abs(performance.periodChangeCents)))} nel valore rispetto al ${formatCivilDate(performance.referenceDate)}.`;
   card.append(summary, svg, legend, element("p", "metric-detail", state.amountsHidden ? "Importi nascosti" : period)); return card;
@@ -554,12 +623,21 @@ function movementAnalysisCard(state) {
 }
 
 function expenseBreakdownAnalysisCard(state) {
-  const card = element("section", "chart-card"); const summary = calculateMonthlySummary(state.movements, state.selectedMonth); card.append(element("h2", "setting-title", "Suddivisione delle spese"), element("p", "metric-detail", formatMonth(state.selectedMonth)));
+  const card = element("section", "chart-card"); const summary = calculateMonthlySummary(state.movements, state.selectedMonth); card.append(element("h2", "setting-title", "Suddivisione delle spese"));
   if (summary.expenseCents === 0) { card.append(element("p", "empty-copy", "Nessuna uscita registrata nel mese selezionato.")); return card; }
   const types = [["fixed", "Fisse", "#7299EA"], ["variable", "Variabili", "#E3B66F"], ["extraordinary", "Straordinarie", "#A78BDF"]];
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 340 122"); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", `Suddivisione delle uscite registrate in ${formatMonth(state.selectedMonth)}`);
-  types.forEach(([type, label, color], index) => { const value = summary.byExpenseType[type]; const y = 8 + index * 36; const text = document.createElementNS("http://www.w3.org/2000/svg", "text"); text.setAttribute("x", "0"); text.setAttribute("y", y + 11); text.setAttribute("class", "chart-label"); text.textContent = label; const bar = document.createElementNS("http://www.w3.org/2000/svg", "rect"); bar.setAttribute("x", "110"); bar.setAttribute("y", y); bar.setAttribute("width", String(value / summary.expenseCents * 175)); bar.setAttribute("height", "15"); bar.setAttribute("rx", "4"); bar.setAttribute("fill", color); const amount = document.createElementNS("http://www.w3.org/2000/svg", "text"); amount.setAttribute("x", "330"); amount.setAttribute("y", y + 11); amount.setAttribute("text-anchor", "end"); amount.setAttribute("class", "chart-label"); amount.textContent = state.amountsHidden ? "••••" : `${formatEuro(value)} · ${(value / summary.expenseCents * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%`; svg.append(text, bar, amount); });
-  card.append(svg); return card;
+  for (const [type, label, color] of types) {
+    const value = summary.byExpenseType[type];
+    const share = value / summary.expenseCents;
+    const row = element("div", "expense-share");
+    const amount = hidden(state, `${formatEuro(value)} · ${share.toLocaleString("it-IT", { style: "percent", maximumFractionDigits: 1 })}`);
+    row.append(element("span", "", label), element("strong", "", amount));
+    const bar = svgNode("svg", { viewBox: "0 0 100 5", preserveAspectRatio: "none", "aria-hidden": true });
+    bar.append(svgNode("rect", { width: 100, height: 5, fill: "var(--line)" }), svgNode("rect", { width: share * 100, height: 5, fill: color }));
+    row.append(bar);
+    card.append(row);
+  }
+  return card;
 }
 
 function shortChartDate(civilDate) { return `${civilDate.slice(8, 10)}/${civilDate.slice(5, 7)}/${civilDate.slice(2, 4)}`; }
@@ -593,19 +671,40 @@ function pendingView(title, copy, note) {
 }
 
 function settingsView(state, render) {
-  const section = element("section", "settings-list");
-  section.append(element("h1", "page-title", "Impostazioni"), element("p", "subtitle", "Configurazione locale di Capitale."));
-  for (const [title, description, availability] of [["Categorie", "Personalizza le sottocategorie dei movimenti.", "Locale"], ["Movimenti previsti ricorrenti", "Crea le previsioni ricorrenti del solo mese corrente.", "Locale"], ["Privacy e PIN", "Oscuramento importi e blocco locale facoltativo.", "Locale"], ["Backup e ripristino", "Esporta e recupera i dati dal dispositivo.", "Locale"]]) {
-    const row = element("article", "setting-row"); const copy = element("div");
-    copy.append(element("h2", "setting-title", title), element("p", "setting-description", description));
-    row.append(copy, element("span", "availability", availability)); section.append(row);
+  const section = element("section", "preferences");
+  section.append(element("h1", "page-title", "Impostazioni"));
+  const backupDate = state.settings.find((item) => item.key === "backup.lastExportPreparedAt")?.value;
+  const backupStatus = backupDate ? `Ultimo file preparato il ${new Date(backupDate).toLocaleDateString("it-IT")}` : "Nessun backup esportato";
+  const groups = [
+    ["Movimenti", [
+      ["Categorie", "Personalizza le categorie di entrate e uscite", "tag", "Gestisci categorie", "categoriesPanel"],
+      ["Ricorrenze previste", "Gestisci i modelli dei movimenti previsti", "repeat", "Gestisci movimenti previsti ricorrenti", "recurringPlannedPanel"]
+    ]],
+    ["Dati e privacy", [
+      ["Backup e ripristino", backupStatus, "archive", "Apri backup e ripristino", "backupPanel"],
+      ["Privacy e PIN", state.pinRecord ? "Blocco con PIN attivo" : "Blocco con PIN disattivato", "safe", state.pinRecord ? "Gestisci PIN" : "Attiva PIN", "pinPanel"]
+    ]]
+  ];
+  for (const [title, options] of groups) {
+    const group = element("section", "preference-group");
+    group.append(element("h2", "dashboard-title", title));
+    for (const [name, description, glyph, action, field] of options) {
+      const row = button("", action, "preference-link");
+      const badge = element("span", `row-glyph pref-${glyph}`);
+      badge.append(icon(glyph));
+      const copy = element("span", "row-copy");
+      copy.append(element("strong", "", name), element("small", "", description));
+      row.setAttribute("aria-description", description);
+      row.append(badge, copy, icon("forward"));
+      row.addEventListener("click", () => { state[field] = true; render(); });
+      group.append(row);
+    }
+    section.append(group);
   }
   section.append(storageProtectionRow(state, render));
-  const categories = button("Gestisci categorie", "Gestisci categorie", "primary-button"); categories.addEventListener("click", () => { state.categoriesPanel = true; render(); }); section.append(categories);
-  const recurring = button("Gestisci ricorrenze previste", "Gestisci movimenti previsti ricorrenti", "secondary-button"); recurring.addEventListener("click", () => { state.recurringPlannedPanel = true; render(); }); section.append(recurring);
-  const backup = button("Backup e ripristino", "Apri backup e ripristino", "secondary-button"); backup.addEventListener("click", () => { state.backupPanel = true; render(); }); section.append(backup);
-  const privacy = button(state.pinRecord ? "Gestisci PIN" : "Attiva PIN", state.pinRecord ? "Gestisci PIN" : "Attiva PIN", "secondary-button"); privacy.addEventListener("click", () => { state.pinPanel = true; render(); }); section.append(privacy);
-  const erase = button("Cancella tutti i dati", "Cancella tutti i dati", "delete-button"); erase.addEventListener("click", () => { state.erasePanel = true; state.eraseConfirmed = false; render(); }); section.append(erase);
+  const erase = button("Cancella tutti i dati", "Cancella tutti i dati", "delete-button erase-entry");
+  erase.addEventListener("click", () => { state.erasePanel = true; state.eraseConfirmed = false; render(); });
+  section.append(erase);
   if (state.categoriesPanel) section.append(modal("Categorie", categoriesPanel(state, render), () => { state.categoriesPanel = false; render(); }));
   if (state.recurringPlannedPanel) section.append(modal("Movimenti previsti ricorrenti", recurringPlannedPanel(state, render), () => { state.recurringPlannedPanel = false; state.editingRecurringTemplateId = null; render(); }));
   if (state.backupPanel) section.append(modal("Backup e ripristino", backupPanel(state, render), () => { state.backupPanel = false; state.pendingRestore = null; render(); }));
@@ -722,7 +821,7 @@ function createNavigation(state, render) {
 
 function metricCard(label, value, detail) { const card = element("article", "metric-card"); card.append(element("p", "card-label", label), element("strong", "metric-value", value)); if (detail) card.append(element("p", "metric-detail", detail)); return card; }
 function colorSwatch(color) { const swatch = element("i", "chart-swatch"); swatch.style.backgroundColor = color; swatch.setAttribute("aria-hidden", "true"); return swatch; }
-function investmentMetric(label, state, cents, percent = null) { const item = element("div", "investment-metric"); const value = cents == null ? "—" : `${cents >= 0 && label === "Plus/minus non realizzata" ? "+" : cents < 0 ? "−" : ""}${hidden(state, formatEuro(Math.abs(cents)))}`; item.append(element("span", "metric-detail", label), element("strong", cents != null && cents < 0 ? "negative" : "", value)); if (percent != null) item.append(element("span", "metric-detail", `${percent >= 0 ? "+" : ""}${percent.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`)); return item; }
+function investmentMetric(label, state, cents, percent = null) { const item = element("div", "investment-metric"); const value = cents == null ? "—" : `${cents >= 0 && label === "Plus/minus non realizzata" ? "+" : cents < 0 ? "−" : ""}${hidden(state, formatEuro(Math.abs(cents)))}`; item.append(element("span", "metric-detail", label), element("strong", cents != null && cents < 0 ? "negative" : "", state.amountsHidden ? "••••••" : value)); if (percent != null) item.append(element("span", "metric-detail", hidden(state, `${percent >= 0 ? "+" : ""}${percent.toLocaleString("it-IT", { maximumFractionDigits: 2 })}%`))); return item; }
 function inputField(label, name, type, placeholder) { const wrapper = element("label", "form-field"); wrapper.append(element("span", "field-label", label)); const input = element("input", "field-input"); input.name = name; input.type = type; input.placeholder = placeholder; input.required = true; wrapper.append(input); return { wrapper, input }; }
 function selectField(label, name, options) { const wrapper = element("label", "form-field"); wrapper.append(element("span", "field-label", label)); const input = element("select", "field-input"); input.name = name; for (const [value, text] of options) { const option = document.createElement("option"); option.value = value; option.textContent = text; input.append(option); } wrapper.append(input); return { wrapper, input }; }
 function positionTypeLabel(type) { return { checking: "Conto corrente", deposit: "Conto deposito", etf: "ETF", bond: "Obbligazione", cash: "Contanti" }[type] ?? type; }
