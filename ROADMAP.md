@@ -65,7 +65,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Aggiungere nella schermata Movimenti le schede Registrati/Previsti, CRUD delle istanze, totali previsti e conversione atomica «Registra».
 - [x] Aggiungere il KPI «Bilancio previsto del mese» = bilancio registrato + netto previsto, in una scheda arancione distinta dai totali registrati. — Calcolo in centesimi, test di confine mensile e presentazione separata verificati il 2026-12-01.
 - [x] Aggiungere Impostazioni → Movimenti previsti ricorrenti: CRUD modelli, attivazione/disattivazione e azione rapida dall'istanza.
-- [x] Mostrare in Home, in arancione, Patrimonio previsto = patrimonio totale + netto previsto, senza includere movimenti registrati.
+- [x] Mostrare in Home, in arancione, Patrimonio previsto a fine mese = patrimonio totale + netto previsto, senza includere movimenti registrati.
 - [x] Testare una tantum, ricorrenze 29–31, creazione nel mese corrente, assenza di futuro/backfill, idempotenza, conversione, indipendenza, migrazione e backup/restore. — 46 test automatici superati il 2026-11-30; demo browser desktop verificata.
 
 **Gate:** istanze previste e movimenti registrati restano distinti; una conversione è atomica; nessuna previsione altera il patrimonio; nessun mese futuro è precompilato.
@@ -75,11 +75,15 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 **Obiettivo:** dare visione immediata del patrimonio e dei flussi registrati, senza mescolare i calcoli.
 
 - [x] Home con patrimonio, variazione, grafico storico, liquidità/investimenti, ultimo aggiornamento, riepilogo mensile e azione rapida. — Variazione e grafico derivano soltanto da fotografie reali; grafico verificato in browser desktop il 2026-11-29.
-- [x] Realizzare cinque grafici SVG locali senza Chart.js: andamento e distribuzione patrimonio, andamento investimenti, entrate/uscite mensili e suddivisione spese. — Nessuna dipendenza runtime aggiunta; grafici basati esclusivamente su dati locali effettivi.
+- [x] Realizzare cinque grafici SVG locali senza Chart.js: andamento e distribuzione patrimonio, andamento investimenti, bilancio mensile e suddivisione spese. — Nessuna dipendenza runtime aggiunta; grafici basati esclusivamente su dati locali effettivi.
 - [ ] Completare e collaudare l'interazione dei grafici: filtri, legende, eventuali tooltip tattili, date effettive e stati senza dati.
 - [ ] Verificare coerenza tra calcoli e viste; evitare grafici ingannevoli per saldi negativi, un solo snapshot e totali zero.
-- [x] Implementare oscuramento importi su tutte le viste, inclusi grafici e tooltip. — Le etichette numeriche dei grafici sono oscurate; non sono presenti tooltip con valori.
+- [x] Implementare oscuramento importi su tutte le viste, inclusi grafici e tooltip. — Il Bilancio mensile nasconde anche asse, colonne e tooltip in modalità riservata.
 - [ ] Testare aggiornamento dei grafici dopo modifiche, filtri, archiviazione, cambio mese e reload.
+
+Il Bilancio mensile è stato verificato il 2026-12-02 con `node --test` e Chrome a 320, 390 e 1280 px. La prova copre filtro annuale e pluriennale, cambio anno, tooltip al tocco, oscuramento, stato vuoto e riapertura offline della demo dal bundle statico. Per il collaudo su iPhone reale, aprire la demo via HTTPS, provare il filtro annuale e «Ultimi 2 anni», scorrere tra dicembre e gennaio e ripetere il cambio filtro dopo la riapertura offline.
+
+La revisione dei filtri del 2026-12-02 è verificata con `node --test` e Chrome a 320, 390 e 1280 px. La prova copre la label della Home, i filtri indipendenti del patrimonio e degli investimenti, le finestre mobili del Bilancio mensile e la scelta dell’anno conservata in sessione. Nel bundle `/local/capitale/` sono stati verificati l’aggiornamento della cache dalla v60 alla v62, la conservazione dei movimenti di prova e il cambio filtro offline. Su iPhone reale, ripetere le verifiche di layout, selezione e riapertura offline dalla demo HTTPS.
 
 **Gate:** la Home e le Analisi si aggiornano dopo ogni commit, non inventano dati o rendimenti, e i grafici funzionano senza CDN/rete.
 
@@ -152,7 +156,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 | M3 Patrimonio | Completata in ambiente automatico | Inserimento, modifica, archiviazione, aggiornamento massivo, storico, schede dettaglio e casi limite testati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4 Movimenti | Completata in ambiente automatico | Inserimento, modifica, eliminazione, selettore mese, categorie personalizzate e test di confine completati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4P Movimenti previsti | Completata in ambiente automatico e browser desktop | Schema 2, flussi locali, ricorrenze non precompilate, backup/CSV, demo e 46 test automatici verificati il 2026-11-30. Restano il collaudo Safari/iPhone trasversale di M7. |
-| M5 Home e Analisi | In corso | Andamento patrimonio e confronto mensile entrate/uscite implementati; restano distribuzione, andamento investimenti, filtri e collaudo delle viste. |
+| M5 Home e Analisi | In corso | Sostituito il confronto tra entrate e uscite con il Bilancio mensile, dotato di filtro autonomo e riepiloghi. Restano il collaudo complessivo dei grafici e la verifica su iPhone reale. |
 | M6 Backup e sicurezza | In corso | Backup JSON/cifrato, restore validato, fixture storiche v1/v2, CI, CSV, promemoria, PIN, protezione dello storage e pulizia locale con doppia conferma implementati e testati. Restano da verificare esportazione/condivisione con esito osservabile e i collaudi browser/iPhone trasversali di M7. |
 | M7 Collaudo | Da iniziare | |
 | M8 Pubblicazione | Da iniziare | |

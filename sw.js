@@ -1,4 +1,4 @@
-const CACHE_NAME = "capitale-shell-v60";
+const CACHE_NAME = "capitale-shell-v62";
 const APP_SHELL = [
   "./index.html",
   "./demo.html",
@@ -39,17 +39,22 @@ const APP_SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const requests = APP_SHELL.map((path) => new Request(new URL(path, self.registration.scope), { cache: "reload" }));
+    await cache.addAll(requests);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
       .filter((key) => key.startsWith("capitale-") && key !== CACHE_NAME)
-      .map((key) => caches.delete(key))))
-  );
-  self.clients.claim();
+      .map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener("fetch", (event) => {

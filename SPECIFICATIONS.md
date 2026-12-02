@@ -146,7 +146,7 @@ Ordine di visualizzazione su iPhone:
 6. Pulsante «Nuovo movimento», accesso rapido alle sezioni e barra di navigazione inferiore.
 7. Avviso discreto per il backup quando dovuto (vedi §8).
 
-Vicino al Patrimonio totale mostrare in arancione **Patrimonio previsto** = patrimonio totale + netto previsto del mese corrente. È una proiezione informativa: non include il bilancio dei movimenti registrati e non modifica il patrimonio effettivo.
+Vicino al Patrimonio totale mostrare in arancione **Patrimonio previsto a fine mese** = patrimonio totale + netto previsto del mese corrente. È una proiezione informativa: non include il bilancio dei movimenti registrati e non modifica il patrimonio effettivo.
 
 I due riepiloghi devono essere visivamente distinti. Il patrimonio deriva dagli ultimi dati patrimoniali, non dal bilancio del mese. Niente grafici fittizi, percentuali o trend inventati quando mancano dati.
 
@@ -159,10 +159,12 @@ Cinque visualizzazioni nella V1.0, realizzate con SVG locali e con valori leggib
 | Andamento del patrimonio | Snapshot effettivi nel tempo | Linea/area |
 | Distribuzione patrimoniale | Ultimi valori per tipo di posizione | Anello, con legenda |
 | Andamento investimenti | Valore attuale e capitale investito degli snapshot | Due linee |
-| Entrate e uscite mensili | Totali registrati per mese | Barre affiancate |
+| Bilancio mensile | Entrate registrate meno uscite registrate per mese | Colonne divergenti, con simboli distinti per bilancio zero e mesi senza registrazioni |
 | Suddivisione delle spese | Fisse, variabili, straordinarie | Anello/barre |
 
 - Filtri temporali patrimoniali 1 mese, 3 mesi, 6 mesi, 1 anno, tutto; analisi movimenti con selezione mensile e confronto tra mesi/anni. Non inventare snapshot in giorni senza rilevazione: asse cronologico e punti reali; eventuale linea tra punti è soltanto connessione visiva.
+- Il filtro di Andamento investimenti è indipendente da quello di Andamento patrimonio. Si apre su «Tutto lo storico» e usa le stesse finestre rispetto alla data dell’ultima fotografia patrimoniale. Il grafico usa le rilevazioni con investimenti, incluse quelle con valori pari a zero. Gli indicatori della situazione attuale si riferiscono all’ultima fotografia patrimoniale. La variazione del valore confronta la prima e l’ultima rilevazione di investimenti nel periodo.
+- Il menu «Periodo» del Bilancio mensile si apre su «Ultimo anno». Gli intervalli di 12, 24 e 36 mesi terminano nel mese corrente. «Tutto il periodo» parte dal primo mese registrato. «Seleziona anno» mostra un secondo menu con gli anni solari dal corrente al primo anno dello storico, anche se privi di registrazioni. La scelta dell’anno si conserva nella sessione. Il bilancio del periodo somma i valori mensili. La media conta i mesi del periodo dall’inizio dello storico, inclusi quelli senza registrazioni e il mese corrente se compreso. In assenza di mesi coperti la media non è disponibile. Il tocco o la tastiera mostrano il valore esatto del mese nel tooltip.
 - Se disponibili, per il confronto usare la fotografia alla data di riferimento o l'ultima precedente, segnalando la data effettiva; non presentare una rilevazione lontana come esattamente all'inizio del periodo.
 - Anelli e percentuali di allocazione non devono rappresentare importi negativi come fette positive: se saldi negativi rendono la ripartizione non significativa, mostrare importi in elenco/barre firmate e una spiegazione. Gestire totali nulli e assenza di dati.
 - Con un solo snapshot mostrare un punto e la data, senza trend fittizio. Rendere disponibili i valori anche in testo per accessibilità.

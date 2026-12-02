@@ -17,7 +17,16 @@ const values = [[620000, 1200000, 15000, 1400000, 805000], [635000, 1200000, 170
 const capitals = [[1380000, 800000], [1380000, 800000], [1380000, 800000], [1380000, 800000], [1380000, 800000]];
 const snapshotItems = snapshots.flatMap((snapshot, index) => positions.map((position, positionIndex) => ({ id: `demo-item-${index + 1}-${position.id}`, snapshotId: snapshot.id, positionId: position.id, type: position.type, name: position.name, valueCents: values[index][positionIndex], investedCapitalCents: position.type === "etf" ? capitals[index][0] : position.type === "bond" ? capitals[index][1] : null, depositType: position.depositType ?? null, valuedOn: snapshot.effectiveDate })));
 const movements = [
-  ["income-salary", "income", 260000, "2026-11-01", null, "Stipendio"], ["expense-fixed-rent", "expense", 78000, "2026-11-02", "fixed", "Affitto"], ["expense-fixed-bills", "expense", 12600, "2026-11-05", "fixed", "Utenze"], ["expense-variable-groceries", "expense", 28640, "2026-11-08", "variable", "Spesa settimanale"], ["expense-variable-food", "expense", 9400, "2026-11-12", "variable", "Cena fuori"], ["expense-variable-fuel", "expense", 7800, "2026-11-16", "variable", "Carburante"], ["expense-extra-holidays", "expense", 35000, "2026-11-20", "extraordinary", "Weekend"], ["income-interest", "income", 1540, "2026-11-25", null, "Cedola"]
+  ["income-salary", "income", 260000, "2026-11-01", null, "Stipendio"], ["expense-fixed-rent", "expense", 78000, "2026-11-02", "fixed", "Affitto"], ["expense-fixed-bills", "expense", 12600, "2026-11-05", "fixed", "Utenze"], ["expense-variable-groceries", "expense", 28640, "2026-11-08", "variable", "Spesa settimanale"], ["expense-variable-food", "expense", 9400, "2026-11-12", "variable", "Cena fuori"], ["expense-variable-fuel", "expense", 7800, "2026-11-16", "variable", "Carburante"], ["expense-extra-holidays", "expense", 35000, "2026-11-20", "extraordinary", "Weekend"], ["income-interest", "income", 1540, "2026-11-25", null, "Cedola"],
+  ["income-other", "income", 38500, "2024-12-19", null, "Premio"],
+  ["income-other", "income", 73000, "2025-01-03", null, "Premio"],
+  ["expense-extra-holidays", "expense", 47500, "2025-11-14", "extraordinary", "Weekend"],
+  ["income-other", "income", 56000, "2025-12-18", null, "Premio"],
+  ["expense-extra-other", "expense", 32000, "2026-01-12", "extraordinary", "Riparazione"],
+  ["income-other", "income", 48500, "2026-08-03", null, "Premio"],
+  ["expense-extra-holidays", "expense", 37500, "2026-09-10", "extraordinary", "Weekend"],
+  ["income-refund", "income", 7800, "2026-10-04", null, "Rimborso"],
+  ["expense-variable-fuel", "expense", 7800, "2026-10-02", "variable", "Carburante"]
 ].map(([categoryId, kind, amountCents, date, expenseType, description], index) => ({ id: `demo-movement-${index + 1}`, categoryId, kind, amountCents, date, expenseType, description, createdAt: `${date}T12:00:00.000Z`, updatedAt: `${date}T12:00:00.000Z` }));
 
 const recurringPlannedMovements = [

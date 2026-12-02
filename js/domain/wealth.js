@@ -67,7 +67,20 @@ export function calculateWealthAllocation(positions) {
   return values.map((item) => ({ ...item, percent: item.valueCents / totalCents * 100 }));
 }
 
+export function filterWealthHistory(history, range, lastDate = history.at(-1)?.effectiveDate) {
+  if (range === "all" || !history.length) return history;
+  const months = { "1m": 1, "3m": 3, "6m": 6, "1y": 12 };
+  const end = new Date(`${lastDate}T12:00:00Z`);
+  end.setUTCMonth(end.getUTCMonth() - months[range]);
+  const threshold = end.toISOString().slice(0, 10);
+  return history.filter((point) => point.effectiveDate >= threshold);
+}
+
 export function calculateInvestmentHistory(snapshots, snapshotItems) {
+  return investmentSnapshots(snapshots, snapshotItems).map(({ point }) => point);
+}
+
+function investmentSnapshots(snapshots, snapshotItems) {
   const latestByDate = new Map();
   for (const snapshot of snapshots) {
     const current = latestByDate.get(snapshot.effectiveDate);
@@ -75,7 +88,12 @@ export function calculateInvestmentHistory(snapshots, snapshotItems) {
   }
   return [...latestByDate.values()].sort((left, right) => left.effectiveDate.localeCompare(right.effectiveDate)).map((snapshot) => {
     const investments = snapshotItems.filter((item) => item.snapshotId === snapshot.id && INVESTMENT_TYPES.has(item.type));
-    return { effectiveDate: snapshot.effectiveDate, valueCents: sumCents(investments.map((item) => item.valueCents)), investedCapitalCents: sumCents(investments.map((item) => item.investedCapitalCents ?? 0)) };
+    const point = {
+      effectiveDate: snapshot.effectiveDate,
+      valueCents: sumCents(investments.map((item) => item.valueCents)),
+      investedCapitalCents: sumCents(investments.map((item) => item.investedCapitalCents ?? 0))
+    };
+    return { point, hasInvestments: investments.length > 0 };
   });
 }
 
@@ -92,4 +110,14 @@ export function calculateInvestmentPerformance(history) {
     periodChangeCents: history.length > 1 ? latest.valueCents - first.valueCents : null,
     referenceDate: history.length > 1 ? first.effectiveDate : null
   };
+}
+
+export function calculateInvestmentAnalysis(snapshots, snapshotItems, range = "all") {
+  const observations = investmentSnapshots(snapshots, snapshotItems);
+  const latest = observations.at(-1)?.point;
+  const allHistory = observations.filter(({ hasInvestments }) => hasInvestments).map(({ point }) => point);
+  const history = filterWealthHistory(allHistory, range, latest?.effectiveDate);
+  const current = calculateInvestmentPerformance(latest ? [latest] : []);
+  const period = calculateInvestmentPerformance(history);
+  return { history, current, period, hasInvestmentHistory: allHistory.length > 0 };
 }
