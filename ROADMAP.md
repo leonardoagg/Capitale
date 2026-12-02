@@ -27,7 +27,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Navigazione Home / Patrimonio / Movimenti / Analisi, Impostazioni dalla Home. — Verificata in browser locale il 2026-11-27.
 - [x] Predisporre layout dei cinque contesti senza mostrare dati fittizi in produzione.
 - [x] Gestire safe area, scroll, tastiera, contrasto, focus, reduced-motion e target tattili. — Verifica su Safari/iPhone reale pendente.
-- [ ] Verificare layout su viewport mobile rappresentative e desktop; documentare i risultati.
+- [x] Verificare layout su viewport mobile rappresentative e desktop. — 2026-12-02: cinque schermate controllate a 320, 390 e 1280 px senza overflow orizzontale. Dettagli in `docs/m2-interface.md`.
 
 **Gate:** tutte le schermate raggiungibili, navigazione coerente, niente overflow orizzontale o controlli essenziali coperti. Nessun pulsante presentato come funzionante quando non lo è ancora.
 
@@ -148,7 +148,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 | Milestone | Stato corrente | Evidenze / note |
 |---|---|---|
 | M1 Fondamenta | In corso | Fondamenta e test unitari completati; resta la verifica offline/installazione con service worker e su iPhone. |
-| M2 Interfaccia | In corso | Navigazione e shell visiva implementate; restano verifica su viewport rappresentative e collaudo iPhone. |
+| M2 Interfaccia | In corso | Navigazione e shell visiva implementate; viewport mobili e desktop verificate. Resta il collaudo iPhone. |
 | M3 Patrimonio | Completata in ambiente automatico | Inserimento, modifica, archiviazione, aggiornamento massivo, storico, schede dettaglio e casi limite testati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4 Movimenti | Completata in ambiente automatico | Inserimento, modifica, eliminazione, selettore mese, categorie personalizzate e test di confine completati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4P Movimenti previsti | Completata in ambiente automatico e browser desktop | Schema 2, flussi locali, ricorrenze non precompilate, backup/CSV, demo e 46 test automatici verificati il 2026-11-30. Restano il collaudo Safari/iPhone trasversale di M7. |

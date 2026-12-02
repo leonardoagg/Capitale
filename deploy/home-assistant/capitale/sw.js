@@ -1,9 +1,12 @@
-const CACHE_NAME = "capitale-shell-v56";
+const CACHE_NAME = "capitale-shell-v58";
 const APP_SHELL = [
   "./index.html",
   "./demo.html",
   "./manifest.webmanifest",
   "./css/app.css",
+  "./css/dashboard.css",
+  "./assets/rosette.svg",
+  "./js/ui/graphics.js",
   "./css/forms.css",
   "./css/controls.css",
   "./css/editing.css",
@@ -49,13 +52,21 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET" || event.request.url.origin !== self.location.origin) return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || (event.request.mode === "navigate" ? caches.match("./index.html") : undefined)).then((cached) => cached || fetch(event.request).then((response) => {
-      if (response.ok && new URL(event.request.url).pathname.startsWith(self.registration.scope.replace(self.location.origin, ""))) {
-        const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+  const url = new URL(event.request.url);
+  if (event.request.method !== "GET" || url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(event.request);
+    if (cached) return cached;
+    try {
+      return await fetch(event.request);
+    } catch (error) {
+      if (event.request.mode === "navigate" && url.pathname === new URL(self.registration.scope).pathname) {
+        const index = await cache.match("./index.html");
+        if (index) return index;
       }
-      return response;
-    }).catch(() => event.request.mode === "navigate" ? caches.match("./index.html") : Response.error()))
-  );
+      throw error;
+    }
+  })());
 });

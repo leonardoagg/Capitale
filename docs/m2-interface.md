@@ -14,5 +14,12 @@ Il 2026-11-27 sono state aperte e controllate nel browser locale Home, Patrimoni
 
 ## Pendenti
 
-- Verifica visuale su viewport iPhone rappresentative e desktop, incluso overflow orizzontale.
 - Collaudo su Safari/iPhone reale in M7.
+
+## Panoramica per iPhone · 2 dicembre 2026
+
+Il totale patrimoniale, la proiezione in arancione e lo storico occupano la prima scheda. Su iPhone il grafico segue il totale. A partire da 800 px i due blocchi si affiancano. I filtri hanno un bersaglio minimo di 44 × 44 px. La trama decorativa e le icone sono SVG locali.
+
+La distanza tra i punti dello storico segue il tempo trascorso fra fotografie. Una sola rilevazione produce un solo punto. La composizione mostra le quote di liquidità e investimenti quando il totale è positivo e tutte le posizioni attive hanno valori non negativi. Negli altri casi restano consultabili i valori in elenco.
+
+Verificati nel browser integrato i cinque contesti a 320 × 568, 390 × 844 e 1280 × 720, con larghezza del documento uguale a quella della viewport in ciascun caso. Verificati anche la scorciatoia di inserimento dalla Home, il periodo con una sola fotografia, l’oscuramento degli importi e il primo avvio vuoto. Il collaudo con tastiera iOS e in modalità standalone su iPhone fisico è previsto in M7.
