@@ -89,7 +89,7 @@ La revisione dei filtri del 2026-12-02 è verificata con `node --test` e Chrome 
 
 ## M6 — Backup, ripristino e sicurezza
 
-**Obiettivo:** dati trasferibili e recuperabili, senza servizi esterni.
+**Obiettivo:** dati trasferibili e recuperabili, con una destinazione esterna facoltativa configurata dall’utente.
 
 - [x] Backup JSON completo, versionato, senza segreti; nome file con data. — Formato versionato senza segreti; nome file locale con data e ora implementato il 2026-11-29.
 - [x] Backup cifrato facoltativo con Web Crypto, AES-256-GCM e derivazione PBKDF2, formati documentati.
@@ -102,6 +102,9 @@ La revisione dei filtri del 2026-12-02 è verificata con `node --test` e Chrome 
 - [x] Cancellazione dati con doppia conferma e offerta backup. — Flusso verificato in browser desktop con dati demo il 2026-11-29, senza eseguire la cancellazione.
 - [x] Test round-trip standard/cifrato, password errata, file alterato, formato/versione non supportati, riferimenti invalidi, restore interrotto, export CSV, PIN e assenza di segreti nel backup. — Fixture storiche sintetiche JSON e cifrate dei formati v1/v2, ripristino integrale, calcoli invariati, migrazione diretta IndexedDB v1→v2 e rollback da errore di scrittura sono verificati da 58 test automatici il 2026-12-01; ripristino non valido verificato senza alterare i dati esistenti.
 
+- [x] Implementare il [backup automatico tramite webhook](docs/automatic-webhook-backup.md) con invio cifrato, revisione persistente, conferme e ritentativi. — `node --test`: 87 test superati, inclusi invio simulato, retrocompatibilità e rollback. Chrome a 320, 390 e 1280 px: configurazione, conferme, POST cifrato, CORS e redirect simulati, riapertura offline, ritorno online e demo senza invii.
+- [ ] Collaudare su iPhone reale il backup automatico tramite webhook, inclusi riapertura offline, ritorno online, disponibilità della chiave e ripristino da una copia ricevuta in ambiente di prova.
+
 **Gate:** backup e ripristino ricostruiscono esattamente dati e totali in ambiente di test; un errore non cancella o altera il database corrente; nessun PIN/password esportato.
 
 ## M7 — Collaudo integrato
@@ -110,7 +113,7 @@ La revisione dei filtri del 2026-12-02 è verificata con `node --test` e Chrome 
 
 - [x] Eseguire suite unit/integration e controlli end-to-end disponibili; registrare comandi, ambiente e risultati. — `node --test`: 51 test automatici superati il 2026-11-30; smoke test desktop della demo eseguito.
 - [x] Ripetere i test finanziari riportati in `SPECIFICATIONS.md` e verificare indipendenza dei due sistemi. — Test di accettazione sintetico superato il 2026-11-29.
-- [ ] Verificare richieste di rete: nessun invio di dati finanziari, nessun asset runtime da terzi.
+- [ ] Verificare richieste di rete su iPhone: invii cifrati alla destinazione configurata e confermata, modalità demo isolata e risorse runtime locali.
 - [x] Verificare aggiornamento di una versione dell'app con dati esistenti e migrazione DB non distruttiva. — Test automatico della fixture IndexedDB schema 1 completa migrata direttamente a schema 2 il 2026-12-01; resta il collaudo dell'aggiornamento su Safari/iPhone reale.
 - [ ] Verificare stati di storage non disponibile, errore quota, caching fallito, restore fallito e file annullato.
 - [ ] Verificare su Safari/iPhone reale tramite URL HTTPS di test (può richiedere una preview GitHub Pages prima del rilascio pubblico definitivo; solo su richiesta/autorizzazione).

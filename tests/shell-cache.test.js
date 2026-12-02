@@ -35,7 +35,7 @@ test("la shell offline serve la demo e le risorse grafiche dal proprio sottoperc
     handlers.get("fetch")({ request: { url, method: "GET", mode }, respondWith: (promise) => { response = promise; } });
     return response;
   }
-  for (const path of ["demo.html", "index.html", "css/dashboard.css", "css/sections.css", "assets/rosette.svg", "js/ui/graphics.js"]) {
+  for (const path of ["demo.html", "index.html", "css/dashboard.css", "css/sections.css", "assets/rosette.svg", "js/ui/graphics.js", "js/backup/webhook.js", "js/db/protected-data.js", "js/ui/webhook-panel.js"]) {
     assert.equal(await offline(scope + path), scope + path);
   }
   assert.equal(await offline(scope), scope + "index.html");
@@ -46,6 +46,37 @@ test("la shell offline serve la demo e le risorse grafiche dal proprio sottoperc
 test("il pacchetto Home Assistant include gli stessi filtri e la stessa shell offline", async () => {
   const bundle = new URL("../deploy/home-assistant/capitale/", import.meta.url);
   for (const path of ["demo.html", "css/chart.css", "js/domain/movements.js", "js/domain/wealth.js", "js/ui/shell.js", "sw.js"]) {
+    const [source, deployed] = await Promise.all([
+      readFile(new URL("../" + path, import.meta.url)),
+      readFile(new URL(path, bundle))
+    ]);
+    assert.ok(source.equals(deployed), path);
+  }
+});
+
+test("il service worker lascia passare le richieste POST del backup anche sulla propria origine", async () => {
+  const script = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  const handlers = new Map();
+  const scope = "https://example.test/capitale/";
+  const self = {
+    registration: { scope }, location: new URL(scope),
+    addEventListener: (name, fn) => handlers.set(name, fn)
+  };
+  vm.runInNewContext(script, { self, URL });
+  for (const url of [scope + "backup", "https://destinazione.example.test/archivio"]) {
+    handlers.get("fetch")({
+      request: { url, method: "POST" },
+      respondWith() { throw new Error("Il POST non deve passare per la cache."); }
+    });
+  }
+});
+
+test("il bundle statico include tutti i moduli usati dal backup automatico", async () => {
+  const bundle = new URL("../deploy/home-assistant/capitale/", import.meta.url);
+  for (const path of [
+    "css/modal.css", "js/app.js", "js/backup/backup.js", "js/backup/crypto.js", "js/backup/webhook.js",
+    "js/db/database.js", "js/db/protected-data.js", "js/db/schema.js", "js/ui/webhook-panel.js"
+  ]) {
     const [source, deployed] = await Promise.all([
       readFile(new URL("../" + path, import.meta.url)),
       readFile(new URL(path, bundle))

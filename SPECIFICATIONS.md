@@ -219,13 +219,21 @@ Esportazione CSV compatibile con Excel/Numbers (UTF-8, BOM se utile, separatore 
 
 Impostazioni > Cancella tutti i dati: azione chiaramente distruttiva, conferma esplicita con secondo passaggio e possibilità di backup prima; non invocarla durante aggiornamenti/migrazioni. Dopo la cancellazione tornare allo stato iniziale vuoto (categorie predefinite, nessun dato finanziario), azzerando anche le impostazioni locali secondo la semantica dichiarata.
 
+### 8.5 Backup automatico tramite webhook
+
+In **Impostazioni → Backup e ripristino → Backup automatico**, ciascuna installazione può configurare una destinazione webhook HTTPS e una password di cifratura. La funzione è disattivata all’installazione. L’URL è consultabile solo su richiesta. Il primo invio verso una nuova destinazione e il primo invio successivo a un ripristino richiedono conferma. Un archivio appena inizializzato o svuotato con la cancellazione completa non viene inviato automaticamente.
+
+Ogni modifica funzionale effettiva e confermata al patrimonio, alle fotografie, ai movimenti registrati o previsti, alle ricorrenze o alle categorie rende il backup da aggiornare. Preferenze dell’interfaccia, PIN, letture e metadati tecnici non attivano l’invio. Una stessa operazione atomica produce una sola revisione. Il POST contiene il backup cifrato completo già supportato dal ripristino manuale. Credenziali e stato locale del webhook sono esclusi dagli export.
+
+Le modifiche restano in IndexedDB quando la destinazione è indisponibile. Alla riapertura, al ritorno in primo piano e quando torna la connessione, l’app riprova rispettando i tempi di attesa. Una risposta HTTP 2xx aggiorna «Ultimo invio accettato». La conservazione del file è responsabilità del destinatario. L’invio richiede che la PWA sia aperta. Per configurazione, formato e stati, vedi [Backup automatico tramite webhook](docs/automatic-webhook-backup.md).
+
 ## 9. Privacy e accesso
 
 - Accesso diretto senza PIN per impostazione iniziale. Possibilità di attivare/disattivare/modificare un PIN dalle impostazioni. Blocco al riavvio e dopo ritorno da inattività/secondo piano secondo regola documentata; quando il PIN è attivo, nessuna visualizzazione finanziaria prima dello sblocco.
 - PIN locale: non salvarlo in chiaro, usare derivazione con sale, mitigare tentativi ripetuti. Non è cifratura del database né una difesa contro chi controlla browser/dispositivo. Nessuna promessa di autenticazione biometrica o sicurezza bancaria.
 - Se dimenticato, prevedere percorso chiaramente spiegato e non aggirabile accidentalmente (es. reset dei dati locali con ripristino da backup). Nessun server di recupero.
 - Occhio per mostrare/nascondere gli importi nell'intera interfaccia, comprese legende, tooltip, schede di dettaglio e riepiloghi. È una funzione di riservatezza visiva, non cifratura. Non richiedere di mostrare i saldi per registrare un movimento; rendere chiaro quando un modulo contiene importi in inserimento.
-- Nessun caricamento di dati finanziari sul repository o server. L'hosting del codice implica normali richieste web per installazione/aggiornamenti, non l'invio del database. Non includere font remoti, tracciatori o script da CDN. Evitare log di informazioni sensibili.
+- L’hosting del codice riceve le richieste di installazione e aggiornamento. Il backup automatico tramite webhook invia copie cifrate esclusivamente alla destinazione HTTPS scelta e confermata dall’utente. Non includere font remoti, tracciatori o script da CDN. Evitare log di informazioni sensibili.
 
 ## 10. Architettura e PWA
 
@@ -272,4 +280,4 @@ Importi in centesimi interi, ID stabili (es. UUID), date civili `YYYY-MM-DD`, ti
 
 Esclusi dalla V1.0: collegamenti bancari, importazione CSV bancaria, quotazioni automatiche, trading, storico dettagliato delle compravendite, contabilità completa, gestione debiti, budget, obiettivi, previsioni diverse dai Movimenti previsti qui definiti, notifiche push, account, sincronizzazione cloud, pubblicità e servizi a pagamento.
 
-Le decisioni di prodotto concordate sono nome, PWA locale/offline, separazione dei sistemi, gestione intermedia investimenti, movimenti manuali con tre tipi di spesa, Movimenti previsti separati con ricorrenze non precompilate, dashboard e navigazione, grafici SVG locali senza Chart.js, stile Dark, PIN facoltativo, backup manuale anche cifrato, avviso a 30 giorni, ripristino ed export CSV. Palette, categorie iniziali, struttura dati, campi facoltativi, regole tecniche di snapshot, gestione PIN e dettagli crittografici sono precisazioni di implementazione coerenti con la progettazione, non ulteriori funzionalità richieste dall'utente. Eventuali ambiguità residue vanno risolte privilegiando semplicità, conservazione dei dati e trasparenza, documentando le scelte. Compatibilità iOS, storage e backup restano da verificare su dispositivo reale.
+Le decisioni di prodotto concordate sono nome, PWA locale/offline, separazione dei sistemi, gestione intermedia investimenti, movimenti manuali con tre tipi di spesa, Movimenti previsti separati con ricorrenze non precompilate, dashboard e navigazione, grafici SVG locali senza Chart.js, stile Dark, PIN facoltativo, backup manuale anche cifrato, backup automatico tramite webhook facoltativo, avviso a 30 giorni, ripristino ed export CSV. Palette, categorie iniziali, struttura dati, campi facoltativi, regole tecniche di snapshot, gestione PIN e dettagli crittografici sono precisazioni di implementazione coerenti con la progettazione, non ulteriori funzionalità richieste dall'utente. Eventuali ambiguità residue vanno risolte privilegiando semplicità, conservazione dei dati e trasparenza, documentando le scelte. Compatibilità iOS, storage e backup restano da verificare su dispositivo reale.

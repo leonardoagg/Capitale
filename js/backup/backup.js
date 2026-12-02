@@ -1,14 +1,22 @@
-import { STORE } from "../db/schema.js";
+import { EXPORTED_STORES, STORE } from "../db/schema.js";
 import { isCivilDate } from "../domain/date.js";
 import { assertMovement, assertPlannedMovement, assertPosition, assertRecurringPlannedMovement, isSafeCents } from "../domain/validation.js";
 
 export const BACKUP_FORMAT_VERSION = 2;
-const EXPORTED_STORES = [STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements, STORE.plannedMovements, STORE.recurringPlannedMovements, STORE.categories, STORE.settings];
 const V1_EXPORTED_STORES = EXPORTED_STORES.filter((store) => ![STORE.plannedMovements, STORE.recurringPlannedMovements].includes(store));
 const SUPPORTED_FORMATS = new Map([[1, V1_EXPORTED_STORES], [2, EXPORTED_STORES]]);
 
 export async function createBackup(database, now = new Date()) {
-  return { format: "capitale-backup", formatVersion: BACKUP_FORMAT_VERSION, createdAt: now.toISOString(), data: await database.exportData() };
+  return backupEnvelope(await database.exportData(), now);
+}
+
+export async function createWebhookBackupSnapshot(database, now = new Date()) {
+  const { data, webhook } = await database.readWebhookBackupSnapshot();
+  return { backup: backupEnvelope(data, now), webhook };
+}
+
+function backupEnvelope(data, now) {
+  return { format: "capitale-backup", formatVersion: BACKUP_FORMAT_VERSION, createdAt: now.toISOString(), data };
 }
 
 export function validateBackup(backup) {
@@ -36,13 +44,12 @@ function validateRecords(data) {
     if (item.investedCapitalCents != null && !isSafeCents(item.investedCapitalCents)) throw new TypeError("Capitale storico backup non valido.");
   }
   for (const movement of data[STORE.movements]) { assertMovement(movement); if (!categoryIds.has(movement.categoryId)) throw new TypeError("Categoria movimento assente nel backup."); }
-  const templateIds = ids(STORE.recurringPlannedMovements);
   for (const template of data[STORE.recurringPlannedMovements]) assertRecurringPlannedMovement(template);
   const occurrenceKeys = new Set();
   for (const movement of data[STORE.plannedMovements]) {
     assertPlannedMovement(movement);
     if (!categoryIds.has(movement.categoryId)) throw new TypeError("Categoria movimento previsto assente nel backup.");
-    if (movement.recurringTemplateId != null && !templateIds.has(movement.recurringTemplateId)) throw new TypeError("Ricorrenza movimento previsto assente nel backup.");
+    // Le istanze storiche conservano la provenienza anche dopo la rimozione del modello.
     if (movement.occurrenceKey != null) {
       if (occurrenceKeys.has(movement.occurrenceKey)) throw new TypeError("Occorrenza movimento previsto duplicata nel backup.");
       occurrenceKeys.add(movement.occurrenceKey);
