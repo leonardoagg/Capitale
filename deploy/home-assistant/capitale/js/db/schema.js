@@ -15,6 +15,13 @@ export const STORE = Object.freeze({
   security: "security"
 });
 
+export const FINANCIAL_STORES = Object.freeze([
+  STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements,
+  STORE.plannedMovements, STORE.recurringPlannedMovements
+]);
+export const PROTECTED_STORES = Object.freeze([...FINANCIAL_STORES, STORE.categories]);
+export const EXPORTED_STORES = Object.freeze([...PROTECTED_STORES, STORE.settings]);
+
 const CATEGORY_DEFINITIONS = [
   ["expense-fixed-rent", "expense", "fixed", "Affitto o mutuo"],
   ["expense-fixed-subscriptions", "expense", "fixed", "Abbonamenti"],

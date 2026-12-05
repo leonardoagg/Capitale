@@ -1,4 +1,5 @@
 import { icon, svgNode, timelineAxis, wealthPlotPoints } from "./graphics.js";
+import { webhookPanel } from "./webhook-panel.js";
 import { STORE } from "../db/schema.js";
 import { defaultCivilDateForMonth, formatCivilDate, todayCivilDate } from "../domain/date.js";
 import { formatEuro, parseEuroToCents } from "../domain/money.js";
@@ -15,14 +16,22 @@ import { getStorageProtectionStatus, requestStorageProtection, STORAGE_PROTECTIO
 const WEALTH_RANGE_OPTIONS = [["1m", "Ultimo mese"], ["3m", "Ultimi 3 mesi"], ["6m", "Ultimi 6 mesi"], ["1y", "Ultimo anno"], ["all", "Tutto lo storico"]];
 const NAV_ITEMS = [["home", "Home"], ["wealth", "Patrimonio"], ["movements", "Movimenti"], ["analysis", "Analisi"]];
 
-export function renderShell(root, { database, demo = false }) {
+export function renderShell(root, { database, demo = false, webhookBackup }) {
   if (!database) return renderFatalError(root, new Error("Non è possibile inizializzare l’archivio locale su questo dispositivo."));
-  const state = { demo, current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], plannedMovements: [], recurringPlannedMovements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingPlannedMovementId: null, editingRecurringTemplateId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, addingPlannedMovement: false, movementsTab: "registered", analysisSection: "wealth", balancePeriod: "last1", balanceYear: null, investmentRange: "all", bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, recurringPlannedPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", storageProtection: null, database };
-  const render = () => root.replaceChildren(createApp(state, render));
+  const state = { demo, current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], plannedMovements: [], recurringPlannedMovements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingPlannedMovementId: null, editingRecurringTemplateId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, addingPlannedMovement: false, movementsTab: "registered", analysisSection: "wealth", balancePeriod: "last1", balanceYear: null, investmentRange: "all", bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, recurringPlannedPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", storageProtection: null, database, webhookBackup };
+  const render = () => {
+    state.unsubscribeWebhookPanel?.();
+    state.unsubscribeWebhookPanel = null;
+    root.replaceChildren(createApp(state, render));
+  };
   state.refreshPositions = async () => { [state.positions, state.snapshots, state.snapshotItems, state.movements, state.plannedMovements, state.recurringPlannedMovements, state.categories, state.settings] = await Promise.all([database.getAll(STORE.positions), database.getAll(STORE.snapshots), database.getAll(STORE.snapshotItems), database.getAll(STORE.movements), database.getAll(STORE.plannedMovements), database.getAll(STORE.recurringPlannedMovements), database.getAll(STORE.categories), database.getAll(STORE.settings)]); render(); };
   state.initialize = async () => { state.storageProtection = await getStorageProtectionStatus(); await database.materializeRecurringPlannedMovements({ month: state.selectedMonth, createId }); state.pinRecord = await database.get(STORE.security, "pin"); state.locked = Boolean(state.pinRecord); state.ready = true; await state.refreshPositions(); };
   document.addEventListener("visibilitychange", () => { if (document.hidden && state.pinRecord) { state.locked = true; render(); } });
-  render(); state.initialize().catch((error) => renderFatalError(root, error));
+  render();
+  return state.initialize().then(() => true, (error) => {
+    renderFatalError(root, error);
+    return false;
+  });
 }
 
 function createApp(state, render) {
@@ -988,7 +997,40 @@ function recurringTemplateForm(state, render, editing = null) {
   if (editing) { kind.input.value = editing.kind; expenseType.input.value = editing.expenseType ?? "fixed"; amount.input.value = String(editing.amountCents / 100).replace(".", ","); day.input.value = String(editing.dayOfMonth); description.input.value = editing.description ?? ""; }
   updateCategories(); if (editing) category.input.value = editing.categoryId;
   form.append(kind.wrapper, expenseType.wrapper, category.wrapper, amount.wrapper, day.wrapper, description.wrapper, activeLabel, active, error, save);
-  form.addEventListener("submit", async (event) => { event.preventDefault(); error.textContent = ""; save.disabled = true; try { const now = new Date().toISOString(); const template = { id: editing?.id ?? createId(), kind: kind.input.value, amountCents: parseEuroToCents(amount.input.value), categoryId: category.input.value, dayOfMonth: Number(day.input.value), startsOn: editing?.startsOn ?? todayCivilDate(), active: active.checked, description: description.input.value.trim() || undefined, createdAt: editing?.createdAt ?? now, updatedAt: now }; if (template.kind === "expense") template.expenseType = expenseType.input.value; assertRecurringPlannedMovement(template); await state.database.put(STORE.recurringPlannedMovements, template); if (!editing && template.active) await state.database.materializeRecurringPlannedMovements({ month: todayCivilDate().slice(0, 7), createId }); state.editingRecurringTemplateId = null; await state.refreshPositions(); } catch (exception) { error.textContent = exception.message || "Non è stato possibile salvare la ricorrenza."; save.disabled = false; } });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    error.textContent = "";
+    save.disabled = true;
+    try {
+      const now = new Date();
+      const today = todayCivilDate(now);
+      const timestamp = now.toISOString();
+      const template = {
+        id: editing?.id ?? createId(),
+        kind: kind.input.value,
+        amountCents: parseEuroToCents(amount.input.value),
+        categoryId: category.input.value,
+        dayOfMonth: Number(day.input.value),
+        startsOn: editing?.startsOn ?? today,
+        active: active.checked,
+        description: description.input.value.trim() || undefined,
+        createdAt: editing?.createdAt ?? timestamp,
+        updatedAt: timestamp
+      };
+      if (template.kind === "expense") template.expenseType = expenseType.input.value;
+      assertRecurringPlannedMovement(template);
+      if (editing) {
+        await state.database.put(STORE.recurringPlannedMovements, template);
+      } else {
+        await state.database.saveRecurringPlannedMovement(template, { month: today.slice(0, 7), createId, now: timestamp });
+      }
+      state.editingRecurringTemplateId = null;
+      await state.refreshPositions();
+    } catch (exception) {
+      error.textContent = exception.message || "Non è stato possibile salvare la ricorrenza.";
+      save.disabled = false;
+    }
+  });
   return form;
 }
 
@@ -1031,8 +1073,29 @@ function backupPanel(state, render) {
   csvMovements.addEventListener("click", () => downloadText(movementsCsv(state.movements, state.categories), "Capitale_movimenti.csv", "text/csv;charset=utf-8")); csvPlannedMovements.addEventListener("click", () => downloadText(plannedMovementsCsv(state.plannedMovements, state.categories), "Capitale_previsti.csv", "text/csv;charset=utf-8")); csvPositions.addEventListener("click", () => downloadText(positionsCsv(state.positions), "Capitale_patrimonio.csv", "text/csv;charset=utf-8"));
   load.addEventListener("click", async () => { try { const selected = file.input.files?.[0]; if (!selected) throw new Error("Seleziona prima un file di backup."); const parsed = JSON.parse(await selected.text()); state.pendingRestore = parsed.format === "capitale-encrypted-backup" ? await decryptBackup(parsed, password.input.value) : validateBackup(parsed); render(); } catch (error) { status.textContent = error.message || "File di backup non valido."; } });
   panel.append(element("p", "empty-copy", "Il backup standard contiene dati finanziari leggibili. Quello cifrato richiede la password per il ripristino."), standard, password.wrapper, encrypted, csvMovements, csvPlannedMovements, csvPositions, file.wrapper, load);
-  if (state.pendingRestore) { const counts = Object.entries(state.pendingRestore.data).map(([store, records]) => `${store}: ${records.length}`).join(" · "); const restore = button("Conferma ripristino completo", "Conferma ripristino completo", "delete-button"); restore.addEventListener("click", async () => { if (!window.confirm("Sicuro di voler sostituire tutti i dati locali con questo backup?")) return; await restoreBackup(state.database, state.pendingRestore); state.pendingRestore = null; state.backupPanel = false; await state.refreshPositions(); }); panel.append(element("p", "feature-note", `Backup verificato — ${counts}`), restore); }
-  panel.append(status); return panel;
+  if (state.pendingRestore) {
+    const counts = Object.entries(state.pendingRestore.data).map(([store, records]) => `${store}: ${records.length}`).join(" · ");
+    const restore = button("Conferma ripristino completo", "Conferma ripristino completo", "delete-button");
+    restore.addEventListener("click", async () => {
+      if (!window.confirm("Sicuro di voler sostituire tutti i dati locali con questo backup?")) return;
+      restore.disabled = true;
+      status.textContent = "";
+      try {
+        await restoreBackup(state.database, state.pendingRestore);
+        state.pendingRestore = null;
+        state.backupPanel = false;
+        await state.refreshPositions();
+      } catch (error) {
+        status.textContent = error.message || "Ripristino locale non riuscito.";
+        restore.disabled = false;
+      }
+    });
+    panel.append(element("p", "feature-note", `Backup verificato — ${counts}`), restore);
+  }
+  const automatic = webhookPanel(state.webhookBackup, { element, button, inputField });
+  panel.append(status, automatic.panel);
+  state.unsubscribeWebhookPanel = automatic.subscribe?.();
+  return panel;
 }
 
 function createNavigation(state, render) {

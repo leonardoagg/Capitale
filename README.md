@@ -2,7 +2,7 @@
 
 **Il tuo patrimonio. Le tue spese. Il tuo controllo.**
 
-Capitale è una PWA locale per la gestione personale di patrimonio e movimenti mensili, progettata soprattutto per iPhone. Non richiede account, backend, collegamenti bancari o servizi a pagamento: i dati finanziari restano nell'IndexedDB del browser sul dispositivo e non vengono inviati a terzi.
+Capitale è una PWA locale per la gestione personale di patrimonio e movimenti mensili, progettata soprattutto per iPhone. Non richiede account, backend, collegamenti bancari o servizi a pagamento: IndexedDB nel browser resta la fonte primaria dei dati finanziari. L’invio di copie cifrate richiede l’attivazione del backup automatico e una destinazione scelta dall’utente.
 
 > Stato: sviluppo in corso. Le funzioni principali sono implementate e testate in ambiente automatico; installazione, offline, aggiornamento e recupero backup su iPhone reale restano da collaudare. Non è ancora configurata una pubblicazione GitHub Pages verificata.
 
@@ -33,6 +33,7 @@ Capitale è una PWA locale per la gestione personale di patrimonio e movimenti m
 
 - Database IndexedDB locale, PIN facoltativo per bloccare l'interfaccia e oscuramento visivo degli importi.
 - Backup JSON completo e backup cifrato con Web Crypto; ripristino validato e atomico.
+- [Backup automatico tramite webhook](docs/automatic-webhook-backup.md), facoltativo e configurabile per installazione in **Impostazioni → Backup e ripristino → Backup automatico**.
 - Esportazione CSV di movimenti, previsti e patrimonio.
 - Avviso backup dopo 30 giorni e cancellazione dati con doppia conferma.
 - Stato della persistenza del browser in Impostazioni, con richiesta esplicita quando supportata.

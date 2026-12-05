@@ -1,2 +1,13 @@
 .modal-overlay{position:fixed;z-index:10;inset:0;background:rgba(0,0,0,.62);display:grid;align-items:end;padding:16px;backdrop-filter:blur(6px)}.modal-panel{width:min(100%,680px);max-height:88dvh;overflow:auto;margin:auto;background:var(--bg);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:0 -16px 50px rgba(0,0,0,.35)}.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.action-button{width:36px;height:36px;border:1px solid var(--line);border-radius:11px;background:var(--card-raised);color:var(--liquid);font-size:1.1rem;cursor:pointer}.danger-button{color:var(--loss)}
 .backup-warning{margin:0;border:1px solid #765d35;border-radius:14px;background:#2d271c;color:var(--info);padding:12px 14px;font-size:.84rem}
+
+.automatic-backup-panel{padding-top:16px;border-top:1px solid var(--line)}
+.automatic-backup-panel [hidden]{display:none}
+.automatic-backup-status{display:grid;gap:4px}
+.automatic-backup-status p{margin:0}
+.webhook-switch{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.webhook-switch input{width:44px;height:26px;margin:0;flex:none;appearance:none;border:1px solid var(--line);border-radius:999px;background:var(--card-raised);display:grid;align-items:center;padding:3px;cursor:pointer}
+.webhook-switch input::before{content:"";width:18px;height:18px;border-radius:50%;background:var(--muted)}
+.webhook-switch input:checked{background:var(--liquid)}
+.webhook-switch input:checked::before{justify-self:end;background:var(--bg)}
+.webhook-switch input:focus-visible{outline:2px solid var(--info);outline-offset:3px}

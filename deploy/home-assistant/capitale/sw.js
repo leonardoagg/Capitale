@@ -1,4 +1,4 @@
-const CACHE_NAME = "capitale-shell-v62";
+const CACHE_NAME = "capitale-shell-v63";
 const APP_SHELL = [
   "./index.html",
   "./demo.html",
@@ -20,6 +20,7 @@ const APP_SHELL = [
   "./js/demo-app.js",
   "./js/demo/fixture.js",
   "./js/db/database.js",
+  "./js/db/protected-data.js",
   "./js/db/schema.js",
   "./js/domain/money.js",
   "./js/domain/date.js",
@@ -28,6 +29,8 @@ const APP_SHELL = [
   "./js/domain/wealth.js",
   "./js/backup/backup.js",
   "./js/backup/crypto.js",
+  "./js/backup/webhook.js",
+  "./js/ui/webhook-panel.js",
   "./js/backup/csv.js",
   "./js/security/pin.js",
   "./js/storage/persistence.js",

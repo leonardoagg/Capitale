@@ -1,7 +1,14 @@
-import { DB_NAME, DB_VERSION, STORE, createSchema, defaultCategories, upgradeSchema } from "./schema.js";
+import { DB_NAME, DB_VERSION, STORE, FINANCIAL_STORES, PROTECTED_STORES, EXPORTED_STORES, createSchema, defaultCategories, upgradeSchema } from "./schema.js";
 import { assertMovement, assertPlannedMovement } from "../domain/validation.js";
 import { plannedInstanceFromTemplate } from "../domain/movements.js";
 import { todayCivilDate } from "../domain/date.js";
+import { recordSignature, storeSignatures } from "./protected-data.js";
+
+const WEALTH_STORES = [STORE.positions, STORE.snapshots, STORE.snapshotItems];
+const PLANNING_STORES = [STORE.plannedMovements, STORE.recurringPlannedMovements];
+const WEBHOOK_STATE_KEY = "backup.webhook";
+const WEBHOOK_KEY = "backup.webhook.key";
+const EMPTY_WEBHOOK_STATE = Object.freeze({ revision: 0 });
 
 export class DatabaseError extends Error {
   constructor(message, cause) { super(message, { cause }); this.name = "DatabaseError"; }
@@ -9,6 +16,7 @@ export class DatabaseError extends Error {
 
 export class CapitaleDatabase {
   #db;
+  #webhookListeners = new Set();
 
   static async open({ indexedDB = globalThis.indexedDB, databaseName = DB_NAME } = {}) {
     if (!indexedDB) throw new DatabaseError("IndexedDB non è disponibile in questo browser.");
@@ -34,10 +42,17 @@ export class CapitaleDatabase {
   }
 
   async put(storeName, value) {
+    if (PROTECTED_STORES.includes(storeName)) {
+      await this.#writeProtected([storeName], ({ put }) => put(storeName, value));
+      return value.id;
+    }
     return this.#run(storeName, "readwrite", (store) => requestToPromise(store.put(value), "Salvataggio locale non riuscito."));
   }
 
   async delete(storeName, id) {
+    if (PROTECTED_STORES.includes(storeName)) {
+      return this.#writeProtected([storeName], ({ remove }) => remove(storeName, id));
+    }
     return this.#run(storeName, "readwrite", (store) => requestToPromise(store.delete(id), "Eliminazione locale non riuscita."));
   }
 
@@ -45,165 +60,252 @@ export class CapitaleDatabase {
     return this.#run(storeName, "readonly", (store) => requestToPromise(store.index(indexName).getAll(query), "Lettura locale non riuscita."));
   }
 
-  async saveWealthSnapshot({ positions, snapshot, snapshotItems, replaceSnapshotId = null }) {
-    const names = [STORE.positions, STORE.snapshots, STORE.snapshotItems];
-    let transaction;
-    try { transaction = this.#db.transaction(names, "readwrite"); } catch (error) { throw new DatabaseError("Transazione patrimoniale non disponibile.", error); }
-    const completion = transactionDone(transaction);
-    try {
-      const positionStore = transaction.objectStore(STORE.positions);
-      const snapshotStore = transaction.objectStore(STORE.snapshots);
-      const itemStore = transaction.objectStore(STORE.snapshotItems);
-      const writeSnapshot = () => {
-        for (const position of positions) positionStore.put(position);
-        snapshotStore.put(snapshot);
-        for (const item of snapshotItems) itemStore.put(item);
-      };
-      if (replaceSnapshotId) {
-        const request = itemStore.index("by-snapshot").openCursor(IDBKeyRange.only(replaceSnapshotId));
-        request.onsuccess = () => { const cursor = request.result; if (cursor) { cursor.delete(); cursor.continue(); } else writeSnapshot(); };
-        request.onerror = () => transaction.abort();
-      } else writeSnapshot();
-      await completion;
-    } catch (error) {
-      try { transaction.abort(); } catch { /* transaction already completed */ }
-      throw error instanceof DatabaseError ? error : new DatabaseError("Salvataggio dello storico patrimoniale non riuscito.", error);
-    }
+  async saveWealthSnapshot(options) {
+    return this.#writeWealthSnapshot(options);
   }
 
-  async deleteWealthPosition({ positionId, snapshot, snapshotItems, replaceSnapshotId = null }) {
-    const names = [STORE.positions, STORE.snapshots, STORE.snapshotItems];
-    const transaction = this.#db.transaction(names, "readwrite"); const completion = transactionDone(transaction);
-    try {
-      const positionStore = transaction.objectStore(STORE.positions); const snapshotStore = transaction.objectStore(STORE.snapshots); const itemStore = transaction.objectStore(STORE.snapshotItems);
-      const write = () => { positionStore.delete(positionId); snapshotStore.put(snapshot); for (const item of snapshotItems) itemStore.put(item); };
-      if (replaceSnapshotId) { const request = itemStore.index("by-snapshot").openCursor(IDBKeyRange.only(replaceSnapshotId)); request.onsuccess = () => { const cursor = request.result; if (cursor) { cursor.delete(); cursor.continue(); } else write(); }; request.onerror = () => transaction.abort(); } else write();
-      await completion;
-    } catch (error) { try { transaction.abort(); } catch { /* complete */ } throw new DatabaseError("Cancellazione posizione non riuscita.", error); }
+  async deleteWealthPosition(options) {
+    return this.#writeWealthSnapshot(options);
   }
 
-  async updateWealthSnapshot({ snapshot, snapshotItems, positions = [] }) {
-    const names = [STORE.positions, STORE.snapshots, STORE.snapshotItems];
-    let transaction;
-    try { transaction = this.#db.transaction(names, "readwrite"); } catch (error) { throw new DatabaseError("Transazione per la correzione dello storico non disponibile.", error); }
-    const completion = transactionDone(transaction);
-    try {
-      const positionStore = transaction.objectStore(STORE.positions);
-      const snapshotStore = transaction.objectStore(STORE.snapshots);
-      const itemStore = transaction.objectStore(STORE.snapshotItems);
-      const request = itemStore.index("by-snapshot").openCursor(IDBKeyRange.only(snapshot.id));
-      request.onsuccess = () => {
-        const cursor = request.result;
-        if (cursor) { cursor.delete(); cursor.continue(); return; }
-        for (const position of positions) positionStore.put(position);
-        snapshotStore.put(snapshot);
-        for (const item of snapshotItems) itemStore.put(item);
+  async updateWealthSnapshot(options) {
+    return this.#writeWealthSnapshot({ ...options, replaceSnapshotId: options.snapshot.id });
+  }
+
+  async #writeWealthSnapshot({ positions = [], positionId, snapshot, snapshotItems, replaceSnapshotId = null }) {
+    return this.#writeProtected(WEALTH_STORES, ({ store, put, remove, changed, read }) => {
+      if (positionId !== undefined) remove(STORE.positions, positionId);
+      for (const position of positions) put(STORE.positions, position);
+      put(STORE.snapshots, snapshot);
+
+      const items = store(STORE.snapshotItems);
+      const replaceItems = (previous) => {
+        for (const item of previous) items.delete(item.id);
+        for (const item of snapshotItems) items.put(item);
+        if (!sameSnapshotItems(previous, snapshotItems)) changed();
       };
-      request.onerror = () => transaction.abort();
-      await completion;
-    } catch (error) {
-      try { transaction.abort(); } catch { /* transaction already completed */ }
-      throw error instanceof DatabaseError ? error : new DatabaseError("Correzione dello storico patrimoniale non riuscita.", error);
-    }
+      if (replaceSnapshotId === null) {
+        replaceItems([]);
+      } else {
+        read(items.index("by-snapshot").getAll(replaceSnapshotId), replaceItems);
+      }
+    });
   }
 
   async deleteWealthSnapshot(snapshotId) {
-    const names = [STORE.snapshots, STORE.snapshotItems];
-    let transaction;
-    try { transaction = this.#db.transaction(names, "readwrite"); } catch (error) { throw new DatabaseError("Transazione per l'eliminazione dello storico non disponibile.", error); }
-    const completion = transactionDone(transaction);
-    try {
-      const snapshotStore = transaction.objectStore(STORE.snapshots);
-      const itemStore = transaction.objectStore(STORE.snapshotItems);
-      const request = itemStore.index("by-snapshot").openCursor(IDBKeyRange.only(snapshotId));
-      request.onsuccess = () => {
-        const cursor = request.result;
-        if (cursor) { cursor.delete(); cursor.continue(); return; }
-        snapshotStore.delete(snapshotId);
-      };
-      request.onerror = () => transaction.abort();
-      await completion;
-    } catch (error) {
-      try { transaction.abort(); } catch { /* transaction already completed */ }
-      throw error instanceof DatabaseError ? error : new DatabaseError("Eliminazione dello storico patrimoniale non riuscita.", error);
-    }
+    return this.#writeProtected([STORE.snapshots, STORE.snapshotItems], ({ store, remove, read }) => {
+      remove(STORE.snapshots, snapshotId);
+      read(store(STORE.snapshotItems).index("by-snapshot").openKeyCursor(snapshotId), (cursor) => {
+        if (!cursor) return;
+        remove(STORE.snapshotItems, cursor.primaryKey);
+        cursor.continue();
+      });
+    });
   }
 
   async clearAllFinancialData() {
-    return this.#run([STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements, STORE.plannedMovements, STORE.recurringPlannedMovements], "readwrite", (stores) =>
-      Promise.all(stores.map((store) => requestToPromise(store.clear(), "Pulizia locale non riuscita."))));
+    return this.#writeProtected(FINANCIAL_STORES, ({ store, changed, read }) => {
+      for (const name of FINANCIAL_STORES) {
+        const archive = store(name);
+        read(archive.count(), (count) => {
+          if (!count) return;
+          archive.clear();
+          changed("restore");
+        });
+      }
+    });
   }
 
   async clearAllData() {
-    const stores = Object.values(STORE); const transaction = this.#db.transaction(stores, "readwrite"); const completion = transactionDone(transaction);
-    try { for (const name of stores) transaction.objectStore(name).clear(); for (const category of defaultCategories()) transaction.objectStore(STORE.categories).put(category); await completion; } catch (error) { try { transaction.abort(); } catch { /* complete */ } throw new DatabaseError("Cancellazione locale non riuscita.", error); }
+    await this.#run(Object.values(STORE), "readwrite", (stores) => {
+      for (const store of stores) store.clear();
+      const categories = stores.find(({ name }) => name === STORE.categories);
+      for (const category of defaultCategories()) categories.put(category);
+    });
+    this.#notifyWebhookState("restore");
   }
 
   async exportData() {
-    const stores = [STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements, STORE.plannedMovements, STORE.recurringPlannedMovements, STORE.categories, STORE.settings];
-    const entries = await Promise.all(stores.map(async (store) => [store, await this.getAll(store)]));
-    return Object.fromEntries(entries);
+    return (await this.#readExport(false)).data;
+  }
+
+  async readWebhookBackupSnapshot() {
+    return this.#readExport(true);
+  }
+
+  async #readExport(includeWebhookState) {
+    const names = includeWebhookState ? [...EXPORTED_STORES, STORE.security] : EXPORTED_STORES;
+    return this.#run(names, "readonly", async (stores) => {
+      const byName = new Map(stores.map((store) => [store.name, store]));
+      const entries = Promise.all(EXPORTED_STORES.map(async (name) => {
+        const records = await requestToPromise(byName.get(name).getAll(), "Lettura del backup non riuscita.");
+        return [name, records];
+      }));
+      const state = includeWebhookState
+        ? requestToPromise(byName.get(STORE.security).get(WEBHOOK_STATE_KEY), "Stato del backup non disponibile.")
+        : undefined;
+      const [data, record] = await Promise.all([entries, state]);
+      return { data: Object.fromEntries(data), webhook: record?.value ?? EMPTY_WEBHOOK_STATE };
+    });
   }
 
   async replaceExportedData(data) {
-    const stores = [STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements, STORE.plannedMovements, STORE.recurringPlannedMovements, STORE.categories, STORE.settings];
+    return this.#writeProtected(EXPORTED_STORES, ({ store, changed }) => {
+      for (const name of EXPORTED_STORES) store(name).clear();
+      for (const name of EXPORTED_STORES) {
+        const archive = store(name);
+        for (const record of data[name] ?? []) archive.put(record);
+      }
+      changed("restore");
+    });
+  }
+
+  async getWebhookBackupState() {
+    return (await this.get(STORE.security, WEBHOOK_STATE_KEY))?.value ?? EMPTY_WEBHOOK_STATE;
+  }
+
+  async getWebhookBackupKey() {
+    return (await this.get(STORE.security, WEBHOOK_KEY))?.value;
+  }
+
+  async updateWebhookBackupState(update, { encryptionKey, reason = "state" } = {}) {
+    let next;
+    let didWrite = false;
+    await this.#run(STORE.security, "readwrite", (store) => new Promise((resolve, reject) => {
+      const request = store.get(WEBHOOK_STATE_KEY);
+      request.onerror = () => reject(new DatabaseError("Stato del backup non disponibile.", request.error));
+      request.onsuccess = () => {
+        const current = request.result?.value ?? EMPTY_WEBHOOK_STATE;
+        try {
+          next = update(current);
+          if (next !== current) {
+            store.put({ key: WEBHOOK_STATE_KEY, value: next });
+            if (encryptionKey === null) store.delete(WEBHOOK_KEY);
+            else if (encryptionKey !== undefined) store.put({ key: WEBHOOK_KEY, value: encryptionKey });
+            didWrite = true;
+          }
+          resolve();
+        } catch (error) {
+          store.transaction.abort();
+          reject(error);
+        }
+      };
+    }));
+    if (didWrite) this.#notifyWebhookState(reason);
+    return next;
+  }
+
+  subscribeWebhookBackupState(listener) {
+    this.#webhookListeners.add(listener);
+    return () => this.#webhookListeners.delete(listener);
+  }
+
+  #notifyWebhookState(reason) {
+    for (const listener of this.#webhookListeners) queueMicrotask(() => listener(reason));
+  }
+
+  async #writeProtected(names, action) {
     let transaction;
-    try { transaction = this.#db.transaction(stores, "readwrite"); } catch (error) { throw new DatabaseError("Ripristino locale non disponibile.", error); }
+    try { transaction = this.#db.transaction([...names, STORE.security], "readwrite"); }
+    catch (error) { throw new DatabaseError("Transazione locale non disponibile.", error); }
     const completion = transactionDone(transaction);
+    const store = (name) => transaction.objectStore(name);
+    let changeReason;
+    let callbackError;
+    // Le scritture derivate da una lettura restano nel callback attivo di IndexedDB.
+    const read = (request, apply) => {
+      request.onsuccess = () => {
+        try { apply(request.result); }
+        catch (error) {
+          callbackError = error;
+          transaction.abort();
+        }
+      };
+    };
+    const changed = (reason = "edit") => {
+      if (changeReason) return;
+      changeReason = reason;
+      const local = store(STORE.security);
+      read(local.get(WEBHOOK_STATE_KEY), (record) => {
+        const current = record?.value ?? EMPTY_WEBHOOK_STATE;
+        const next = { ...current, revision: current.revision + 1 };
+        if (reason === "restore") {
+          next.restoreRevision = next.revision;
+          next.failure = null;
+        }
+        local.put({ key: WEBHOOK_STATE_KEY, value: next });
+      });
+    };
+    const put = (name, value) => {
+      const archive = store(name);
+      read(archive.get(value.id), (previous) => {
+        archive.put(value);
+        if (recordSignature(previous) !== recordSignature(value)) changed();
+      });
+    };
+    const remove = (name, id) => {
+      const archive = store(name);
+      read(archive.getKey(id), (key) => {
+        if (key === undefined) return;
+        archive.delete(id);
+        changed();
+      });
+    };
     try {
-      for (const storeName of stores) transaction.objectStore(storeName).clear();
-      for (const storeName of stores) for (const record of data[storeName] ?? []) transaction.objectStore(storeName).put(record);
+      const result = action({ store, put, remove, changed, read });
       await completion;
+      if (changeReason) this.#notifyWebhookState(changeReason);
+      return result;
     } catch (error) {
-      try { transaction.abort(); } catch { /* already complete */ }
-      throw error instanceof DatabaseError ? error : new DatabaseError("Ripristino locale non riuscito.", error);
+      try { transaction.abort(); } catch { /* transaction completed */ }
+      if (!callbackError && error instanceof DatabaseError) throw error;
+      throw new DatabaseError("Scrittura dei dati locali non riuscita.", callbackError ?? error);
     }
+  }
+
+  async saveRecurringPlannedMovement(template, { month, now = new Date().toISOString(), createId }) {
+    if (!/^\d{4}-\d{2}$/.test(month) || month !== todayCivilDate(new Date(now)).slice(0, 7) || typeof createId !== "function") {
+      throw new TypeError("Mese o generatore identificatori non valido.");
+    }
+    return this.#writeProtected(PLANNING_STORES, ({ store, put, changed }) => {
+      put(STORE.recurringPlannedMovements, template);
+      this.#materializeTemplates(store(STORE.plannedMovements), [template], { month, now, createId }, changed, []);
+    });
   }
 
   async materializeRecurringPlannedMovements({ month, now = new Date().toISOString(), createId }) {
     if (!/^\d{4}-\d{2}$/.test(month) || typeof createId !== "function") throw new TypeError("Mese o generatore identificatori non valido.");
     if (month !== todayCivilDate(new Date(now)).slice(0, 7)) return [];
-    const names = [STORE.plannedMovements, STORE.recurringPlannedMovements];
-    const transaction = this.#db.transaction(names, "readwrite");
-    const completion = transactionDone(transaction);
-    const created = [];
-    try {
-      const plannedStore = transaction.objectStore(STORE.plannedMovements);
-      const templateStore = transaction.objectStore(STORE.recurringPlannedMovements);
-      const request = templateStore.getAll();
-      request.onsuccess = () => {
-        try {
-          for (const template of request.result) {
-            if (!template.active || template.startsOn.slice(0, 7) > month) continue;
-            const occurrenceKey = `${template.id}:${month}`;
-            const lookup = plannedStore.index("by-occurrence").get(occurrenceKey);
-            lookup.onsuccess = () => {
-              if (lookup.result) return;
-              const planned = plannedInstanceFromTemplate(template, month, { id: createId(), now, occurrenceKey });
-              assertPlannedMovement(planned);
-              plannedStore.add(planned);
-              created.push(planned);
-            };
-            lookup.onerror = () => transaction.abort();
-          }
-        } catch { transaction.abort(); }
-      };
-      request.onerror = () => transaction.abort();
-      await completion;
+    return this.#writeProtected(PLANNING_STORES, ({ store, changed }) => {
+      const created = [];
+      const request = store(STORE.recurringPlannedMovements).getAll();
+      request.onsuccess = () => this.#materializeTemplates(store(STORE.plannedMovements), request.result, { month, now, createId }, changed, created);
       return created;
-    } catch (error) {
-      try { transaction.abort(); } catch { /* complete */ }
-      throw error instanceof DatabaseError ? error : new DatabaseError("Generazione movimenti previsti non riuscita.", error);
+    });
+  }
+
+  #materializeTemplates(plannedStore, templates, { month, now, createId }, changed, created) {
+    for (const template of templates) {
+      if (!template.active || template.startsOn.slice(0, 7) > month) continue;
+      const occurrenceKey = `${template.id}:${month}`;
+      const lookup = plannedStore.index("by-occurrence").get(occurrenceKey);
+      lookup.onsuccess = () => {
+        if (lookup.result) return;
+        try {
+          const planned = plannedInstanceFromTemplate(template, month, { id: createId(), now, occurrenceKey });
+          assertPlannedMovement(planned);
+          plannedStore.add(planned);
+          created.push(planned);
+          changed();
+        } catch { plannedStore.transaction.abort(); }
+      };
     }
   }
 
   async registerPlannedMovement({ plannedId, movementId, now = new Date().toISOString() }) {
     if (typeof plannedId !== "string" || !plannedId || typeof movementId !== "string" || !movementId) throw new TypeError("Identificatore movimento non valido.");
-    const transaction = this.#db.transaction([STORE.plannedMovements, STORE.movements], "readwrite");
-    const completion = transactionDone(transaction);
-    try {
-      const plannedStore = transaction.objectStore(STORE.plannedMovements);
-      const movementStore = transaction.objectStore(STORE.movements);
+    return this.#writeProtected([STORE.plannedMovements, STORE.movements], ({ store, changed }) => {
+      const plannedStore = store(STORE.plannedMovements);
       const request = plannedStore.get(plannedId);
       request.onsuccess = () => {
         try {
@@ -213,17 +315,12 @@ export class CapitaleDatabase {
           const movement = { id: movementId, kind: planned.kind, amountCents: planned.amountCents, categoryId: planned.categoryId, date: planned.date, description: planned.description, createdAt: now, updatedAt: now };
           if (planned.kind === "expense") movement.expenseType = planned.expenseType;
           assertMovement(movement);
-          const add = movementStore.add(movement);
-          add.onsuccess = () => plannedStore.delete(plannedId);
-          add.onerror = () => transaction.abort();
-        } catch { transaction.abort(); }
+          store(STORE.movements).add(movement);
+          plannedStore.delete(plannedId);
+          changed();
+        } catch { plannedStore.transaction.abort(); }
       };
-      request.onerror = () => transaction.abort();
-      await completion;
-    } catch (error) {
-      try { transaction.abort(); } catch { /* complete */ }
-      throw error instanceof DatabaseError ? error : new DatabaseError("Registrazione del movimento previsto non riuscita.", error);
-    }
+    });
   }
 
   async #run(storeNames, mode, action) {
@@ -232,10 +329,21 @@ export class CapitaleDatabase {
     try { transaction = this.#db.transaction(names, mode); } catch (error) { throw new DatabaseError("Transazione locale non disponibile.", error); }
     const stores = names.map((name) => transaction.objectStore(name));
     const completion = transactionDone(transaction);
-    const result = await action(Array.isArray(storeNames) ? stores : stores[0]);
-    await completion;
-    return result;
+    try {
+      const result = await action(Array.isArray(storeNames) ? stores : stores[0]);
+      await completion;
+      return result;
+    } catch (error) {
+      try { transaction.abort(); } catch { /* transaction completed */ }
+      throw error;
+    }
   }
+}
+
+function sameSnapshotItems(previous, next) {
+  if (previous.length !== next.length) return false;
+  const nextItems = storeSignatures(STORE.snapshotItems, next);
+  return storeSignatures(STORE.snapshotItems, previous).every((item, index) => item === nextItems[index]);
 }
 
 function requestToPromise(request, message) {
