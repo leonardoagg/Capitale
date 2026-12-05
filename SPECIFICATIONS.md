@@ -17,8 +17,7 @@ Capitale riunisce in un'unica app la visione di più conti e investimenti e il r
 | Patrimonio | Valori aggiornati manualmente e snapshot | Quanto possiedo all'ultimo aggiornamento? |
 | Movimenti | Entrate e uscite inserite manualmente | Quanto ho registrato come entrata e spesa in un periodo? |
 
-- Una spesa, uno stipendio o una cedola registrati nei Movimenti non modificano i valori del Patrimonio.
-- Un nuovo saldo o una variazione di un ETF non generano movimenti.
+- I salvataggi ordinari agiscono nella propria sezione. L’assistente bidirezionale propone un inserimento aggiuntivo tra movimenti effettivi e saldi di conti correnti o contanti, previa conferma esplicita. Ogni salvataggio resta indipendente (vedi §4.5).
 - Trasferire denaro tra propri conti o acquistare un titolo non costituisce una spesa personale (eventuali commissioni possono essere registrate separatamente come uscite).
 - Non si richiede associazione di un movimento a un conto. Non introdurre quadratura obbligatoria, saldi bancari derivati dai movimenti o correzioni automatiche.
 - I totali dei Movimenti sono esplicitamente «registrati»: possono essere incompleti. Il bilancio mensile non è il saldo disponibile né la variazione del patrimonio.
@@ -34,7 +33,7 @@ Barra inferiore persistente con quattro sezioni: **Home**, **Patrimonio**, **Mov
 | Patrimonio | Gruppi espandibili, singole posizioni, aggiornamento massivo, storico e schede dettaglio |
 | Movimenti / Movimenti mensili | Selettore mese, schede **Registrati** e **Previsti**, totali separati, ripartizione delle spese, elenco e inserimento/modifica |
 | Analisi | Grafici patrimoniali e dei movimenti, distinti per contesto |
-| Impostazioni | Categorie, privacy/PIN, backup, esportazione e ripristino |
+| Impostazioni | Categorie, inserimento assistito, privacy/PIN, backup, esportazione e ripristino |
 
 ## 3. Patrimonio
 
@@ -129,11 +128,20 @@ I Movimenti previsti servono a rappresentare accrediti e spese attesi con elevat
 - Un previsto ha gli stessi campi di un movimento registrato: entrata/uscita, importo positivo in centesimi, categoria compatibile, tipologia obbligatoria per le uscite, data civile e descrizione facoltativa.
 - Totali previsti del mese: Entrate previste, Uscite previste e Netto previsto = entrate previste − uscite previste. Non includono i movimenti registrati del mese.
 - Un previsto una tantum appartiene esclusivamente al mese della sua data. Rimane consultabile anche se scaduto; non viene riportato in avanti né eliminato automaticamente.
-- Da un previsto l'utente può **Modificare**, **Eliminare** o **Registra**. Registra crea, dopo conferma atomica, un Movimento registrato con gli stessi campi e rimuove soltanto l'istanza prevista di quel mese. Non crea né modifica snapshot o posizioni.
+- Da un previsto l'utente può **Modificare**, **Eliminare** o **Registra**. Registra crea, dopo conferma atomica, un Movimento registrato con gli stessi campi e rimuove soltanto l'istanza prevista di quel mese. Solo dopo il commit può comparire la proposta facoltativa dell’assistente.
 - Le ricorrenze sono modelli gestiti in Impostazioni → **Movimenti previsti ricorrenti**. Un modello contiene gli stessi campi, il giorno del mese (1–31), stato attivo e data di inizio. Creare un modello nel mese corrente genera subito la relativa istanza prevista corrente; le generazioni successive avvengono una sola volta alla prima apertura dell'app nel mese corrente. Non vengono create istanze nei mesi futuri, non si recuperano mesi passati e l'apertura di un mese passato/futuro non genera dati.
 - Modificare, eliminare o registrare un'istanza non altera il modello ricorrente. Modificare/disattivare un modello influenza soltanto generazioni future; non riscrive istanze già generate. L'azione rapida «Modifica ricorrenza» dalla scheda Previsti porta al relativo modello.
 - Se il giorno configurato non esiste nel mese di destinazione (es. 31 febbraio), l'istanza usa l'ultimo giorno civile valido di quel mese.
 - Non esistono notifiche push, esecuzioni in background o addebiti automatici: la generazione avviene esclusivamente mentre l'app locale è aperta.
+
+### 4.5 Inserimento assistito tra conti e movimenti
+
+- **Da Patrimonio.** Dopo il salvataggio di una modifica singola al saldo di un conto corrente o dei contanti attivi, proporre un’entrata o un’uscita per la differenza in centesimi. Mostrare nome, saldo precedente, nuovo saldo e variazione. Il movimento aggiuntivo ha tipo e importo fissi, data civile odierna modificabile, categoria compatibile, tipologia di spesa se applicabile e descrizione facoltativa.
+- **Da Movimenti.** Dopo il salvataggio di una nuova entrata o uscita effettiva, inclusa la conversione esplicita di un previsto, proporre l’aggiornamento di un saldo se è disponibile almeno un conto corrente o una posizione contanti attiva. Mostrare saldo attuale, variazione e nuovo saldo prima di confermare. Un saldo negativo è ammesso e va segnalato. Se il saldo o la tipologia compatibile cambia dopo l’anteprima, mostrare la nuova anteprima e richiedere un’altra conferma. Se il conto è sparito o è diventato incompatibile, richiedere un’altra selezione.
+- La conferma patrimoniale aggiorna atomicamente saldo, data di rilevazione, timestamp e fotografia completa di oggi. Un movimento con data passata conserva la propria data. L’assistente lascia intatte le fotografie dei giorni precedenti.
+- Le proposte sono facoltative. Rifiuto, chiusura, annullamento ed errore dell’operazione aggiuntiva lasciano valido il primo salvataggio. Nessun legame persistente, riconciliazione o sincronizzazione. Modificare o eliminare un movimento registrato lascia invariati i saldi e le fotografie.
+- Escludere depositi, investimenti, tipi diversi da `checking` e `cash`, posizioni archiviate, creazione, archiviazione ed eliminazione di posizioni, cambio di tipologia, saldo invariato, aggiornamento massivo anche con un solo conto, gestione delle fotografie, previsti non registrati e ricorrenze. Escludere anche restore, migrazioni e salvataggi aggiuntivi dell’assistente.
+- La preferenza **Impostazioni → Movimenti → Inserimento assistito tra conti e movimenti** è attiva per impostazione iniziale, anche se manca nei dati precedenti. Si può disattivare o riattivare offline. Il cambio della sola preferenza lascia invariati i dati finanziari e la revisione del backup automatico.
 
 ## 5. Home — Panoramica
 
@@ -270,8 +278,9 @@ Importi in centesimi interi, ID stabili (es. UUID), date civili `YYYY-MM-DD`, ti
 | ETF valore 8.500 €, capitale 7.000 € | Plusvalenza 1.500 €, +21,43% (arrotondato) |
 | Capitale investito 0 o mancante | Percentuale non disponibile |
 | Stipendio 2.100 €, fisse 630 €, variabili 170 €, straordinarie 150 € | Entrate 2.100 €, uscite 950 €, bilancio +1.150 € |
-| Registrare una nuova spesa di 50 € | Uscite 1.000 €, bilancio +1.100 €; patrimonio ancora 42.800 € |
-| Aggiornare patrimonio a 43.000 € | Nuovo snapshot; precedenti invariati; movimenti invariati |
+| Registrare una nuova spesa di 50 € e rifiutare l’aggiornamento del saldo | Uscite 1.000 €, bilancio +1.100 €; patrimonio 42.800 € |
+| Aggiornare il patrimonio a 43.000 € con la modalità massiva | Fotografia del giorno aggiornata; precedenti e movimenti invariati |
+| Confermare l’aggiornamento di un conto per una nuova spesa di 50 € con data passata | Saldo corrente diminuito di 50 €; fotografia completa di oggi; data del movimento e fotografie dei giorni precedenti invariate |
 | Mese senza movimenti / nessuno snapshot | Stato vuoto esplicito, niente divisioni per zero o trend inventati |
 | Importare un backup valido su database vuoto | Stessi dati e totali esportati, sicurezza locale riconfigurabile |
 | Backup non valido o password errata | Nessuna modifica ai dati esistenti |

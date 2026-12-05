@@ -12,7 +12,7 @@ Prima di intervenire:
 
 ## 2. Vincoli inderogabili
 
-- Mantenere patrimonio e movimenti mensili come due sistemi indipendenti. Nessuna modifica automatica del patrimonio a seguito di un movimento; nessuna creazione automatica di movimenti a seguito di una variazione patrimoniale.
+- Mantenere Patrimonio e Movimenti come sistemi indipendenti. L’inserimento assistito tra movimenti effettivi e conti correnti o contanti richiede una conferma esplicita per l’operazione aggiuntiva. Escludere aggiornamento massivo, investimenti e conti deposito, modifiche o eliminazioni dei movimenti, gestione delle fotografie e previsti non ancora registrati. Evitare legami persistenti, sincronizzazione e aggiornamenti incrociati successivi.
 - Dati finanziari nel database IndexedDB del dispositivo. Nessun backend, account, analytics, telemetria, collegamento bancario, API di quotazione o invio di dati finanziari a terzi.
 - Nessun budget, obiettivo di risparmio o notifica push nella V1.0. I soli movimenti previsionali consentiti sono i «Movimenti previsti» definiti in `SPECIFICATIONS.md`: restano separati da patrimonio e movimenti registrati.
 - Italiano, EUR, interfaccia Dark finanziaria, mobile-first, ottimizzata per Safari e PWA standalone su iPhone.

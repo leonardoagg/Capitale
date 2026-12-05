@@ -6,6 +6,7 @@ import { restoreBackup, validateBackup } from "../js/backup/backup.js";
 import { decryptBackup } from "../js/backup/crypto.js";
 import { CapitaleDatabase } from "../js/db/database.js";
 import { DB_SCHEMA_VERSION, STORE } from "../js/db/schema.js";
+import { assistantEnabled } from "../js/domain/account-movement-assistant.js";
 import { calculateMonthlySummary } from "../js/domain/movements.js";
 import { calculateWealthHistory, calculateWealthSummary, calculateWealthVariation } from "../js/domain/wealth.js";
 
@@ -37,6 +38,7 @@ for (const version of [1, 2]) {
     const before = calculated({ ...backup.data, plannedMovements: [], recurringPlannedMovements: [] });
     await restoreBackup(database, backup);
     assert.deepEqual(await exported(database), currentData(backup));
+    assert.equal(assistantEnabled(await database.getAll(STORE.settings)), true);
     assert.deepEqual(calculated(await exported(database)), before);
     assert.deepEqual(await database.get(STORE.security, "pin"), { key: "pin", verifier: "resta-locale" });
     database.close();
@@ -49,6 +51,7 @@ for (const version of [1, 2]) {
     const database = await CapitaleDatabase.open({ databaseName: nextDatabaseName(`compat-encrypted-v${version}`) });
     await restoreBackup(database, backup);
     assert.deepEqual(await exported(database), currentData(backup));
+    assert.equal(assistantEnabled(await database.getAll(STORE.settings)), true);
     database.close();
   });
 }
@@ -67,6 +70,7 @@ test("migra direttamente un database IndexedDB v1 completo senza alterare dati e
 
   const database = await CapitaleDatabase.open({ databaseName: name });
   assert.deepEqual(await exported(database), currentData(backup));
+  assert.equal(assistantEnabled(await database.getAll(STORE.settings)), true);
   assert.equal((await database.getAll(STORE.plannedMovements)).length, 0);
   assert.equal((await database.getAll(STORE.recurringPlannedMovements)).length, 0);
   assert.ok((await database.getAllByIndex(STORE.plannedMovements, "by-occurrence")).length === 0);

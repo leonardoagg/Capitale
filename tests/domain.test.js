@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatEuro, parseEuroToCents, sumCents } from "../js/domain/money.js";
+import { formatEuro, formatEuroInput, parseEuroToCents, sumCents } from "../js/domain/money.js";
 import { defaultCivilDateForMonth, isCivilDate, todayCivilDate } from "../js/domain/date.js";
 import { assertMovement, assertPosition } from "../js/domain/validation.js";
 
@@ -12,6 +12,15 @@ test("gestisce importi italiani in centesimi interi", () => {
   assert.equal(parseEuroToCents("12,345"), null);
   assert.equal(sumCents([650000, 1500000, 30000, 1300000, 800000]), 4280000);
   assert.equal(formatEuro(150000), "1.500,00 €");
+});
+
+test("mostra e ripristina i centesimi esatti fino al limite degli interi sicuri", () => {
+  const maximum = Number.MAX_SAFE_INTEGER;
+  assert.equal(formatEuro(maximum), "90.071.992.547.409,91 €");
+  assert.equal(formatEuro(-maximum), "-90.071.992.547.409,91 €");
+  assert.equal(formatEuro(-1), "-0,01 €");
+  assert.equal(formatEuro(1, { signDisplay: "exceptZero" }), "+0,01 €");
+  assert.equal(parseEuroToCents(formatEuroInput(-maximum), { allowNegative: true }), -maximum);
 });
 
 test("mantiene date civili senza slittamenti UTC", () => {

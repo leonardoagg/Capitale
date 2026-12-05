@@ -5,6 +5,7 @@ import "fake-indexeddb/auto";
 import { setTimeout as pause } from "node:timers/promises";
 import { CapitaleDatabase } from "../js/db/database.js";
 import { STORE } from "../js/db/schema.js";
+import { ASSISTANT_SETTING } from "../js/domain/account-movement-assistant.js";
 import { createBackup, restoreBackup } from "../js/backup/backup.js";
 import { decryptBackup } from "../js/backup/crypto.js";
 import { WebhookBackup } from "../js/backup/webhook.js";
@@ -200,6 +201,59 @@ test("raggruppa posizione e fotografia, aggiornamento massivo, archiviazione e c
     assert.equal(calls.length, count + 1);
     assert.equal((await db.getWebhookBackupState()).revision, before + 1);
   }
+});
+
+test("invia le conferme dell’assistente con revisioni distinte e ritenta offline con la fotografia atomica", async (t) => {
+  const ctx = await setup(t);
+  const { db, runner, calls } = ctx;
+  const now = new Date(initialTime).toISOString();
+  const createId = () => crypto.randomUUID();
+  const other = { ...position, id: "deposito", type: "deposit", name: "Deposito sintetico" };
+  await db.saveCurrentPosition({ ...position, updatedAt: now }, { createId });
+  await db.saveCurrentPosition({ ...other, updatedAt: now }, { createId });
+  await ctx.configure();
+  await ctx.confirm();
+  const { revision } = await db.getWebhookBackupState();
+
+  const edited = { ...position, currentValueCents: 2_020, updatedAt: now };
+  await db.saveCurrentPosition(edited, { editing: true, createId });
+  await eventually(() => calls.length === 2);
+  await runner.wake();
+  assert.equal((await db.getWebhookBackupState()).revision, revision + 1);
+  const first = (await decryptBackup(JSON.parse(calls[1].body), password)).data;
+  assert.deepEqual(first.movements, []);
+  assert.equal(first.snapshotItems.find(({ positionId }) => positionId === edited.id).valueCents, 2_020);
+
+  await db.addAssistedMovement(movement);
+  await eventually(() => calls.length === 3);
+  await runner.wake();
+  assert.equal((await db.getWebhookBackupState()).revision, revision + 2);
+  const added = (await decryptBackup(JSON.parse(calls[2].body), password)).data;
+  assert.deepEqual({ ...added, movements: [] }, first);
+  assert.deepEqual(added.movements, [movement]);
+
+  ctx.online(false);
+  const registered = { ...movement, id: "entrata-offline", date: "2026-11-18" };
+  await db.put(STORE.movements, registered);
+  assert.deepEqual(await db.applyMovementToBalance({ expected: edited, movement: registered, now, createId }), { status: "saved" });
+  await runner.wake();
+  assert.equal(calls.length, 3);
+  assert.equal((await db.getWebhookBackupState()).revision, revision + 4);
+  assert.equal(ctx.status().pending, true);
+
+  ctx.online(true);
+  await runner.wake();
+  await eventually(() => calls.length === 4);
+  const updated = (await decryptBackup(JSON.parse(calls[3].body), password)).data;
+  assert.deepEqual(updated.movements, [movement, registered]);
+  assert.deepEqual(Object.fromEntries(updated.snapshotItems.map(({ positionId, valueCents }) => [positionId, valueCents])), {
+    [position.id]: 2_540, [other.id]: other.currentValueCents
+  });
+  const before = await db.getWebhookBackupState();
+  await db.put(STORE.settings, { key: ASSISTANT_SETTING, value: false });
+  await runner.wake();
+  assert.equal(calls.length, 4);
+  assert.equal((await db.getWebhookBackupState()).revision, before.revision);
 });
 
 test("intercetta movimenti, previsti, categorie, ricorrenze e registrazione soltanto a commit riuscito", async (t) => {

@@ -84,3 +84,18 @@ test("il bundle statico include tutti i moduli usati dal backup automatico", asy
     assert.ok(source.equals(deployed), path);
   }
 });
+
+test("i moduli dell’assistente sono tutti inclusi nella cache offline e nel bundle Home Assistant", async () => {
+  const worker = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+  for (const path of [
+    "js/domain/account-movement-assistant.js", "js/ui/account-movement-assistant.js",
+    "js/ui/components.js", "js/domain/money.js", "css/modal.css"
+  ]) {
+    assert.ok(worker.includes(`"./${path}"`), path);
+    const [source, deployed] = await Promise.all([
+      readFile(new URL("../" + path, import.meta.url)),
+      readFile(new URL("../deploy/home-assistant/capitale/" + path, import.meta.url))
+    ]);
+    assert.ok(source.equals(deployed), path);
+  }
+});

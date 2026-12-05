@@ -1,7 +1,9 @@
 import { DB_NAME, DB_VERSION, STORE, FINANCIAL_STORES, PROTECTED_STORES, EXPORTED_STORES, createSchema, defaultCategories, upgradeSchema } from "./schema.js";
-import { assertMovement, assertPlannedMovement } from "../domain/validation.js";
+import { assertMovement, assertPlannedMovement, assertPosition } from "../domain/validation.js";
+import { balanceAfterMovement, isAssistantAccount, matchesMovementCategory } from "../domain/account-movement-assistant.js";
 import { plannedInstanceFromTemplate } from "../domain/movements.js";
 import { todayCivilDate } from "../domain/date.js";
+import { latestSnapshotForDate, snapshotItemsFor } from "../domain/wealth.js";
 import { recordSignature, storeSignatures } from "./protected-data.js";
 
 const WEALTH_STORES = [STORE.positions, STORE.snapshots, STORE.snapshotItems];
@@ -73,23 +75,102 @@ export class CapitaleDatabase {
   }
 
   async #writeWealthSnapshot({ positions = [], positionId, snapshot, snapshotItems, replaceSnapshotId = null }) {
-    return this.#writeProtected(WEALTH_STORES, ({ store, put, remove, changed, read }) => {
-      if (positionId !== undefined) remove(STORE.positions, positionId);
-      for (const position of positions) put(STORE.positions, position);
-      put(STORE.snapshots, snapshot);
-
-      const items = store(STORE.snapshotItems);
-      const replaceItems = (previous) => {
-        for (const item of previous) items.delete(item.id);
-        for (const item of snapshotItems) items.put(item);
-        if (!sameSnapshotItems(previous, snapshotItems)) changed();
-      };
-      if (replaceSnapshotId === null) {
-        replaceItems([]);
-      } else {
-        read(items.index("by-snapshot").getAll(replaceSnapshotId), replaceItems);
-      }
+    return this.#writeProtected(WEALTH_STORES, (writer) => {
+      if (positionId !== undefined) writer.remove(STORE.positions, positionId);
+      this.#queueWealthSnapshot(writer, { positions, snapshot, snapshotItems, replaceSnapshotId });
     });
+  }
+
+  #queueWealthSnapshot({ store, put, changed, read }, { positions, snapshot, snapshotItems, replaceSnapshotId }) {
+    for (const position of positions) put(STORE.positions, position);
+    if (replaceSnapshotId === null) {
+      store(STORE.snapshots).add(snapshot);
+      changed();
+    } else {
+      put(STORE.snapshots, snapshot);
+    }
+
+    const items = store(STORE.snapshotItems);
+    const replaceItems = (previous) => {
+      for (const item of previous) items.delete(item.id);
+      for (const item of snapshotItems) items.add(item);
+      if (!sameSnapshotItems(previous, snapshotItems)) changed();
+    };
+    if (replaceSnapshotId === null) {
+      replaceItems([]);
+    } else {
+      read(items.index("by-snapshot").getAll(replaceSnapshotId), replaceItems);
+    }
+  }
+
+  async saveCurrentPosition(position, { editing, createId }) {
+    return this.#writeDailyPosition(position.id, { now: position.updatedAt, createId }, (previous) => {
+      if (editing ? !previous || previous.status === "archived" : previous) {
+        throw new TypeError("La posizione è cambiata. Riapri la schermata e riprova.");
+      }
+      return { position, result: previous };
+    });
+  }
+
+  async applyMovementToBalance({ expected, movement, createId, now = new Date().toISOString() }) {
+    assertMovement(movement);
+    if (typeof expected?.id !== "string" || !expected.id || !isAssistantAccount(expected) ||
+        !Number.isSafeInteger(expected.currentValueCents)) {
+      throw new TypeError("Conto o saldo di riferimento non valido.");
+    }
+    return this.#writeDailyPosition(expected.id, { now, createId }, (current) => {
+      if (!isAssistantAccount(current)) return { result: { status: "unavailable" } };
+      if (current.currentValueCents !== expected.currentValueCents || current.type !== expected.type) {
+        return { result: { status: "changed", account: current } };
+      }
+      const { newValueCents } = balanceAfterMovement(current.currentValueCents, movement);
+      return {
+        position: { ...current, currentValueCents: newValueCents, valuedOn: todayCivilDate(new Date(now)), updatedAt: now },
+        result: { status: "saved" }
+      };
+    });
+  }
+
+  async #writeDailyPosition(id, { now, createId }, update) {
+    const effectiveDate = todayCivilDate(new Date(now));
+    let result;
+    await this.#writeProtected(WEALTH_STORES, (writer) => {
+      const { store, read } = writer;
+      read(store(STORE.positions).getAll(), (positions) => {
+        const next = update(positions.find((position) => position.id === id));
+        result = next.result;
+        if (!next.position) return;
+        assertPosition(next.position);
+        const active = positions.filter((position) => position.id !== id && position.status !== "archived");
+        active.push(next.position);
+        read(store(STORE.snapshots).index("by-effective-date").getAll(effectiveDate), (snapshots) => {
+          const previous = latestSnapshotForDate(snapshots, effectiveDate);
+          const snapshotId = previous?.id ?? createId();
+          this.#queueWealthSnapshot(writer, {
+            positions: [next.position],
+            snapshot: { id: snapshotId, effectiveDate, createdAt: previous?.createdAt ?? now, updatedAt: now },
+            snapshotItems: snapshotItemsFor(snapshotId, active, createId),
+            replaceSnapshotId: previous?.id ?? null
+          });
+        });
+      });
+    });
+    return result;
+  }
+
+  async addAssistedMovement(movement) {
+    assertMovement(movement);
+    if (typeof movement.id !== "string" || !movement.id) throw new TypeError("Identificatore movimento non valido.");
+    let categoryIsValid = false;
+    await this.#writeProtected([STORE.movements, STORE.categories], ({ store, read, changed }) => {
+      read(store(STORE.categories).get(movement.categoryId), (category) => {
+        categoryIsValid = matchesMovementCategory(category, movement);
+        if (!categoryIsValid) return;
+        store(STORE.movements).add(movement);
+        changed();
+      });
+    });
+    if (!categoryIsValid) throw new TypeError("Scegli una categoria attiva compatibile con il movimento.");
   }
 
   async deleteWealthSnapshot(snapshotId) {
@@ -304,23 +385,21 @@ export class CapitaleDatabase {
 
   async registerPlannedMovement({ plannedId, movementId, now = new Date().toISOString() }) {
     if (typeof plannedId !== "string" || !plannedId || typeof movementId !== "string" || !movementId) throw new TypeError("Identificatore movimento non valido.");
-    return this.#writeProtected([STORE.plannedMovements, STORE.movements], ({ store, changed }) => {
+    let movement;
+    await this.#writeProtected([STORE.plannedMovements, STORE.movements], ({ store, read, changed }) => {
       const plannedStore = store(STORE.plannedMovements);
-      const request = plannedStore.get(plannedId);
-      request.onsuccess = () => {
-        try {
-          const planned = request.result;
-          if (!planned) throw new TypeError("Movimento previsto non trovato.");
-          assertPlannedMovement(planned);
-          const movement = { id: movementId, kind: planned.kind, amountCents: planned.amountCents, categoryId: planned.categoryId, date: planned.date, description: planned.description, createdAt: now, updatedAt: now };
-          if (planned.kind === "expense") movement.expenseType = planned.expenseType;
-          assertMovement(movement);
-          store(STORE.movements).add(movement);
-          plannedStore.delete(plannedId);
-          changed();
-        } catch { plannedStore.transaction.abort(); }
-      };
+      read(plannedStore.get(plannedId), (planned) => {
+        if (!planned) throw new TypeError("Movimento previsto non trovato.");
+        assertPlannedMovement(planned);
+        movement = { id: movementId, kind: planned.kind, amountCents: planned.amountCents, categoryId: planned.categoryId, date: planned.date, description: planned.description, createdAt: now, updatedAt: now };
+        if (planned.kind === "expense") movement.expenseType = planned.expenseType;
+        assertMovement(movement);
+        store(STORE.movements).add(movement);
+        plannedStore.delete(plannedId);
+        changed();
+      });
     });
+    return movement;
   }
 
   async #run(storeNames, mode, action) {

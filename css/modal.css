@@ -6,8 +6,25 @@
 .automatic-backup-status{display:grid;gap:4px}
 .automatic-backup-status p{margin:0}
 .webhook-switch{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
-.webhook-switch input{width:44px;height:26px;margin:0;flex:none;appearance:none;border:1px solid var(--line);border-radius:999px;background:var(--card-raised);display:grid;align-items:center;padding:3px;cursor:pointer}
-.webhook-switch input::before{content:"";width:18px;height:18px;border-radius:50%;background:var(--muted)}
-.webhook-switch input:checked{background:var(--liquid)}
-.webhook-switch input:checked::before{justify-self:end;background:var(--bg)}
-.webhook-switch input:focus-visible{outline:2px solid var(--info);outline-offset:3px}
+:is(.webhook-switch,.preference-switch) input{width:44px;height:26px;margin:0;flex:none;appearance:none;border:1px solid var(--line);border-radius:999px;background:var(--card-raised);display:grid;align-items:center;padding:3px;cursor:pointer}
+:is(.webhook-switch,.preference-switch) input::before{content:"";width:18px;height:18px;border-radius:50%;background:var(--muted)}
+:is(.webhook-switch,.preference-switch) input:checked{background:var(--liquid)}
+:is(.webhook-switch,.preference-switch) input:checked::before{justify-self:end;background:var(--bg)}
+:is(.webhook-switch,.preference-switch) input:focus-visible{outline:2px solid var(--info);outline-offset:3px}
+
+.assistant-dialog{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;color:var(--text);padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}
+.assistant-dialog:not([open]){display:none}
+.assistant-dialog::backdrop{background:transparent}
+.assistant-dialog .modal-panel{overflow-wrap:anywhere;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.assistant-dialog .modal-header .icon-button{flex:none}
+.assistant-dialog .form-actions{align-items:stretch}
+.assistant-dialog .form-actions .primary-button{flex:2 1 10rem;padding:10px 12px;overflow-wrap:normal}
+.assistant-dialog .form-actions .secondary-button{flex:1 1 6rem;padding:10px 12px}
+.assistant-dialog .position-facts{margin:0}
+.assistant-dialog .positive{color:var(--gain)}
+.assistant-dialog .negative{color:var(--loss)}
+.assistant-preview{display:grid;gap:8px}
+.assistant-dialog .form-error:empty,.assistant-preview:empty,.assistant-message:empty{display:none}
+.assistant-accounts{min-width:0;margin:0;padding:0;border:0}
+.assistant-account{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto);align-items:center;gap:10px;min-height:54px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.assistant-account input{width:18px;height:18px;accent-color:var(--liquid)}
