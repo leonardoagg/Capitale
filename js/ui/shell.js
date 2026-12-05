@@ -1,11 +1,13 @@
 import { icon, svgNode, timelineAxis, wealthPlotPoints } from "./graphics.js";
+import { button, element, modal } from "./components.js";
+import { assistantDialog, assistantPreference, proposeBalanceForNewMovement, proposeMovementForBalanceEdit } from "./account-movement-assistant.js";
 import { webhookPanel } from "./webhook-panel.js";
 import { STORE } from "../db/schema.js";
 import { defaultCivilDateForMonth, formatCivilDate, todayCivilDate } from "../domain/date.js";
-import { formatEuro, parseEuroToCents } from "../domain/money.js";
-import { assertPosition } from "../domain/validation.js";
-import { assertMovement, assertPlannedMovement, assertRecurringPlannedMovement } from "../domain/validation.js";
-import { calculateInvestmentAnalysis, calculateWealthAllocation, calculateWealthHistory, calculateWealthSummary, calculateWealthVariation, filterWealthHistory, WEALTH_TYPE_LABELS } from "../domain/wealth.js";
+import { formatEuro, formatEuroInput, parseEuroToCents } from "../domain/money.js";
+import { assertMovement, assertPlannedMovement, assertPosition, assertRecurringPlannedMovement } from "../domain/validation.js";
+import { matchesMovementCategory } from "../domain/account-movement-assistant.js";
+import { calculateInvestmentAnalysis, calculateWealthAllocation, calculateWealthHistory, calculateWealthSummary, calculateWealthVariation, filterWealthHistory, latestSnapshotForDate, snapshotItemsFor, WEALTH_TYPE_LABELS } from "../domain/wealth.js";
 import { calculateMonthlyBalancePeriod, calculateMonthlyHistory, calculateMonthlyProjection, calculateMonthlySummary, calculatePlannedMonthlySummary, monthlyBalanceYears } from "../domain/movements.js";
 import { createBackup, restoreBackup, validateBackup } from "../backup/backup.js";
 import { decryptBackup, encryptBackup } from "../backup/crypto.js";
@@ -19,14 +21,40 @@ const NAV_ITEMS = [["home", "Home"], ["wealth", "Patrimonio"], ["movements", "Mo
 export function renderShell(root, { database, demo = false, webhookBackup }) {
   if (!database) return renderFatalError(root, new Error("Non è possibile inizializzare l’archivio locale su questo dispositivo."));
   const state = { demo, current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], plannedMovements: [], recurringPlannedMovements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingPlannedMovementId: null, editingRecurringTemplateId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, addingPlannedMovement: false, movementsTab: "registered", analysisSection: "wealth", balancePeriod: "last1", balanceYear: null, investmentRange: "all", bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, recurringPlannedPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", storageProtection: null, database, webhookBackup };
+  state.assistant = null;
   const render = () => {
     state.unsubscribeWebhookPanel?.();
     state.unsubscribeWebhookPanel = null;
+    const previousDialog = root.querySelector(".assistant-dialog[open]");
+    previousDialog?.close();
     root.replaceChildren(createApp(state, render));
+    const dialog = root.querySelector(".assistant-dialog");
+    if (dialog) {
+      dialog.showModal();
+    } else if (previousDialog && !state.locked) {
+      const heading = root.querySelector("main h1");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+    }
   };
-  state.refreshPositions = async () => { [state.positions, state.snapshots, state.snapshotItems, state.movements, state.plannedMovements, state.recurringPlannedMovements, state.categories, state.settings] = await Promise.all([database.getAll(STORE.positions), database.getAll(STORE.snapshots), database.getAll(STORE.snapshotItems), database.getAll(STORE.movements), database.getAll(STORE.plannedMovements), database.getAll(STORE.recurringPlannedMovements), database.getAll(STORE.categories), database.getAll(STORE.settings)]); render(); };
+  state.refreshPositions = async (afterLoad) => {
+    [state.positions, state.snapshots, state.snapshotItems, state.movements, state.plannedMovements, state.recurringPlannedMovements, state.categories, state.settings] = await Promise.all([database.getAll(STORE.positions), database.getAll(STORE.snapshots), database.getAll(STORE.snapshotItems), database.getAll(STORE.movements), database.getAll(STORE.plannedMovements), database.getAll(STORE.recurringPlannedMovements), database.getAll(STORE.categories), database.getAll(STORE.settings)]);
+    afterLoad?.();
+    render();
+  };
+  state.refreshAfterSave = async (afterLoad) => {
+    try { await state.refreshPositions(afterLoad); }
+    catch { renderFatalError(root, new Error("Il salvataggio è riuscito. Riapri Capitale per ricaricare i dati.")); }
+  };
   state.initialize = async () => { state.storageProtection = await getStorageProtectionStatus(); await database.materializeRecurringPlannedMovements({ month: state.selectedMonth, createId }); state.pinRecord = await database.get(STORE.security, "pin"); state.locked = Boolean(state.pinRecord); state.ready = true; await state.refreshPositions(); };
-  document.addEventListener("visibilitychange", () => { if (document.hidden && state.pinRecord) { state.locked = true; render(); } });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden || !state.pinRecord) return;
+    state.locked = true;
+    state.assistant = null;
+    render();
+  });
   render();
   return state.initialize().then(() => true, (error) => {
     renderFatalError(root, error);
@@ -38,7 +66,14 @@ function createApp(state, render) {
   if (!state.ready) return pendingView("Capitale", "Verifica dell’archivio locale in corso.", "");
   if (state.locked) return lockView(state, render);
   const app = element("div", "app");
-  app.append(createHeader(state, render), createContent(state, render), createNavigation(state, render));
+  const content = createContent(state, render);
+  app.append(createHeader(state, render), content, createNavigation(state, render));
+  if (state.assistant && !content.querySelector(".modal-overlay")) {
+    app.append(assistantDialog(state, render, {
+      quickMovementForm: (assistant, dismiss) => movementForm(state, render, null, { assistant, dismiss }),
+      createId
+    }));
+  }
   return app;
 }
 
@@ -390,30 +425,40 @@ function positionForm(state, render, editing = null) {
   const submit = button(editing ? "Salva modifiche" : "Aggiungi", editing ? "Salva modifiche" : "Aggiungi posizione", "primary-button");
   submit.type = "submit";
   const formActions = element("div", "form-actions");
-  if (editing) { const cancel = button("Annulla", "Annulla modifica", "secondary-button"); cancel.addEventListener("click", () => { state.editingPositionId = null; render(); }); const archive = button("Archivia posizione", "Archivia posizione", "secondary-button"); archive.addEventListener("click", async () => { if (!window.confirm("Archiviare questa posizione? Non conterà più nel patrimonio attuale, ma resterà nello storico.")) return; const now = new Date().toISOString(); const effectiveDate = todayCivilDate(); const archived = { ...editing, status: "archived", archivedAt: now, updatedAt: now }; const remaining = state.positions.filter((item) => item.status !== "archived" && item.id !== editing.id); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId(); await state.database.saveWealthSnapshot({ positions: [archived], replaceSnapshotId: existingSnapshot?.id ?? null, snapshot: { id: snapshotId, effectiveDate, createdAt: existingSnapshot?.createdAt ?? now, updatedAt: now }, snapshotItems: snapshotItemsFor(snapshotId, remaining) }); state.editingPositionId = null; await state.refreshPositions(); }); const remove = button("Cancella conto", "Cancella conto", "delete-button"); remove.addEventListener("click", async () => { if (!window.confirm("Sicuro di voler cancellare?")) return; const now = new Date().toISOString(); const effectiveDate = todayCivilDate(); const remaining = state.positions.filter((item) => item.status !== "archived" && item.id !== editing.id); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId(); await state.database.deleteWealthPosition({ positionId: editing.id, replaceSnapshotId: existingSnapshot?.id ?? null, snapshot: { id: snapshotId, effectiveDate, createdAt: existingSnapshot?.createdAt ?? now, updatedAt: now }, snapshotItems: snapshotItemsFor(snapshotId, remaining) }); state.editingPositionId = null; await state.refreshPositions(); }); formActions.append(archive, remove, cancel); }
+  if (editing) { const cancel = button("Annulla", "Annulla modifica", "secondary-button"); cancel.addEventListener("click", () => { state.editingPositionId = null; render(); }); const archive = button("Archivia posizione", "Archivia posizione", "secondary-button"); archive.addEventListener("click", async () => { if (!window.confirm("Archiviare questa posizione? Non conterà più nel patrimonio attuale, ma resterà nello storico.")) return; const now = new Date().toISOString(); const effectiveDate = todayCivilDate(); const archived = { ...editing, status: "archived", archivedAt: now, updatedAt: now }; const remaining = state.positions.filter((item) => item.status !== "archived" && item.id !== editing.id); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId(); await state.database.saveWealthSnapshot({ positions: [archived], replaceSnapshotId: existingSnapshot?.id ?? null, snapshot: { id: snapshotId, effectiveDate, createdAt: existingSnapshot?.createdAt ?? now, updatedAt: now }, snapshotItems: snapshotItemsFor(snapshotId, remaining, createId) }); state.editingPositionId = null; await state.refreshPositions(); }); const remove = button("Cancella conto", "Cancella conto", "delete-button"); remove.addEventListener("click", async () => { if (!window.confirm("Sicuro di voler cancellare?")) return; const now = new Date().toISOString(); const effectiveDate = todayCivilDate(); const remaining = state.positions.filter((item) => item.status !== "archived" && item.id !== editing.id); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId(); await state.database.deleteWealthPosition({ positionId: editing.id, replaceSnapshotId: existingSnapshot?.id ?? null, snapshot: { id: snapshotId, effectiveDate, createdAt: existingSnapshot?.createdAt ?? now, updatedAt: now }, snapshotItems: snapshotItemsFor(snapshotId, remaining, createId) }); state.editingPositionId = null; await state.refreshPositions(); }); formActions.append(archive, remove, cancel); }
   formActions.append(submit); form.append(type.wrapper, name.wrapper, institution.wrapper, isin.wrapper, value.wrapper, capital.wrapper, deposit.wrapper, interestRate.wrapper, coupon.wrapper, maturity.wrapper, error, formActions);
   const updateFields = () => { const investing = ["etf", "bond"].includes(type.input.value); const isDeposit = type.input.value === "deposit"; const isBond = type.input.value === "bond"; capital.wrapper.hidden = !investing; capital.input.required = investing; deposit.wrapper.hidden = !isDeposit; interestRate.wrapper.hidden = !isDeposit; isin.wrapper.hidden = !investing; coupon.wrapper.hidden = !isBond; maturity.wrapper.hidden = !(isDeposit || isBond); };
   type.input.addEventListener("change", updateFields);
-  if (editing) { type.input.value = editing.type; name.input.value = editing.name; institution.input.value = editing.institution ?? ""; isin.input.value = editing.isin ?? ""; value.input.value = String(editing.currentValueCents / 100).replace(".", ","); capital.input.value = editing.investedCapitalCents == null ? "" : String(editing.investedCapitalCents / 100).replace(".", ","); deposit.input.value = editing.depositType ?? "free"; interestRate.input.value = editing.interestRate ?? ""; coupon.input.value = editing.coupon ?? ""; maturity.input.value = editing.maturityDate ?? ""; }
+  if (editing) { type.input.value = editing.type; name.input.value = editing.name; institution.input.value = editing.institution ?? ""; isin.input.value = editing.isin ?? ""; value.input.value = formatEuroInput(editing.currentValueCents); capital.input.value = editing.investedCapitalCents == null ? "" : formatEuroInput(editing.investedCapitalCents); deposit.input.value = editing.depositType ?? "free"; interestRate.input.value = editing.interestRate ?? ""; coupon.input.value = editing.coupon ?? ""; maturity.input.value = editing.maturityDate ?? ""; }
   updateFields();
   form.addEventListener("submit", async (event) => {
-    event.preventDefault(); error.textContent = ""; submit.disabled = true;
+    event.preventDefault();
+    if (submit.disabled) return;
+    error.textContent = "";
+    submit.disabled = true;
+    let position;
+    let previous;
     try {
       const currentValueCents = parseEuroToCents(value.input.value, { allowNegative: true });
       const investing = ["etf", "bond"].includes(type.input.value);
       const investedCapitalCents = investing ? parseEuroToCents(capital.input.value) : undefined;
       const now = new Date().toISOString();
-      const position = { id: editing?.id ?? createId(), type: type.input.value, name: name.input.value.trim(), status: "active", currentValueCents, createdAt: editing?.createdAt ?? now, updatedAt: now, valuedOn: todayCivilDate() };
+      position = { id: editing?.id ?? createId(), type: type.input.value, name: name.input.value.trim(), status: "active", currentValueCents, createdAt: editing?.createdAt ?? now, updatedAt: now, valuedOn: todayCivilDate(new Date(now)) };
       if (institution.input.value.trim()) position.institution = institution.input.value.trim();
       if (type.input.value === "deposit") { position.depositType = deposit.input.value; if (interestRate.input.value.trim()) position.interestRate = interestRate.input.value.trim(); if (maturity.input.value) position.maturityDate = maturity.input.value; }
       if (investing) { position.investedCapitalCents = investedCapitalCents; if (isin.input.value.trim()) position.isin = isin.input.value.trim(); }
       if (type.input.value === "bond") { if (coupon.input.value.trim()) position.coupon = coupon.input.value.trim(); if (maturity.input.value) position.maturityDate = maturity.input.value; }
-      assertPosition(position);
-      const allActive = [...state.positions.filter((item) => item.status !== "archived" && item.id !== position.id), position];
-      const effectiveDate = todayCivilDate(); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId();
-      await state.database.saveWealthSnapshot({ positions: [position], replaceSnapshotId: existingSnapshot?.id ?? null, snapshot: { id: snapshotId, effectiveDate, createdAt: existingSnapshot?.createdAt ?? now, updatedAt: now }, snapshotItems: snapshotItemsFor(snapshotId, allActive) });
-      state.editingPositionId = null; state.addingPosition = false; form.reset(); updateFields(); await state.refreshPositions();
-    } catch (exception) { error.textContent = exception.message || "Non è stato possibile salvare la posizione."; submit.disabled = false; }
+      previous = await state.database.saveCurrentPosition(position, { editing: Boolean(editing), createId });
+    } catch (exception) {
+      error.textContent = exception.cause instanceof TypeError ? exception.cause.message : exception.message || "Non è stato possibile salvare la posizione.";
+      submit.disabled = false;
+      return;
+    }
+    state.editingPositionId = null;
+    state.addingPosition = false;
+    await state.refreshAfterSave(() => {
+      if (editing) proposeMovementForBalanceEdit(state, previous, position);
+    });
   });
   return form;
 }
@@ -432,7 +477,7 @@ function bulkWealthForm(state, render) {
   const total = element("p", "metric-detail"); const error = element("p", "form-error"); const submit = button("Salva aggiornamento", "Salva aggiornamento patrimoniale", "primary-button"); submit.type = "submit";
   const preview = () => { try { total.textContent = `Nuovo totale: ${formatEuro(fields.reduce((sum, field) => sum + parseEuroToCents(field.value.input.value, { allowNegative: true }), 0))}`; } catch { total.textContent = "Inserisci importi validi per vedere il totale."; } };
   for (const field of fields) { field.value.input.addEventListener("input", preview); if (field.capital) field.capital.input.addEventListener("input", preview); } preview(); form.append(total, error, submit);
-  form.addEventListener("submit", async (event) => { event.preventDefault(); error.textContent = ""; submit.disabled = true; try { const now = new Date().toISOString(); const positions = fields.map(({ position, value, capital }) => { const updated = { ...position, currentValueCents: parseEuroToCents(value.input.value, { allowNegative: true }), valuedOn: todayCivilDate(), updatedAt: now }; if (capital) updated.investedCapitalCents = parseEuroToCents(capital.input.value); assertPosition(updated); return updated; }); const effectiveDate = todayCivilDate(); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId(); await state.database.saveWealthSnapshot({ positions, replaceSnapshotId: existingSnapshot?.id ?? null, snapshot: { id: snapshotId, effectiveDate, createdAt: existingSnapshot?.createdAt ?? now, updatedAt: now }, snapshotItems: snapshotItemsFor(snapshotId, positions) }); state.bulkWealthUpdate = false; await state.refreshPositions(); } catch (exception) { error.textContent = exception.message || "Non è stato possibile aggiornare il patrimonio."; submit.disabled = false; } });
+  form.addEventListener("submit", async (event) => { event.preventDefault(); error.textContent = ""; submit.disabled = true; try { const now = new Date().toISOString(); const positions = fields.map(({ position, value, capital }) => { const updated = { ...position, currentValueCents: parseEuroToCents(value.input.value, { allowNegative: true }), valuedOn: todayCivilDate(), updatedAt: now }; if (capital) updated.investedCapitalCents = parseEuroToCents(capital.input.value); assertPosition(updated); return updated; }); const effectiveDate = todayCivilDate(); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId(); await state.database.saveWealthSnapshot({ positions, replaceSnapshotId: existingSnapshot?.id ?? null, snapshot: { id: snapshotId, effectiveDate, createdAt: existingSnapshot?.createdAt ?? now, updatedAt: now }, snapshotItems: snapshotItemsFor(snapshotId, positions, createId) }); state.bulkWealthUpdate = false; await state.refreshPositions(); } catch (exception) { error.textContent = exception.message || "Non è stato possibile aggiornare il patrimonio."; submit.disabled = false; } });
   return form;
 }
 function movementsView(state, render) {
@@ -480,7 +525,25 @@ function movementsView(state, render) {
       actions.append(value, edit, more);
     }
     else {
-      const register = button("Registra", "Registra movimento previsto", "register-planned-button"); register.addEventListener("click", async () => { if (!window.confirm("Registrare questo movimento? Sarà rimosso soltanto dalla lista dei previsti.")) return; await state.database.registerPlannedMovement({ plannedId: movement.id, movementId: createId() }); await state.refreshPositions(); });
+      const register = button("Registra", "Registra movimento previsto", "register-planned-button");
+      const registrationError = element("p", "form-error assistant-message");
+      registrationError.setAttribute("role", "alert");
+      copy.append(registrationError);
+      register.addEventListener("click", async () => {
+        if (register.disabled || !window.confirm("Registrare questo movimento? Sarà rimosso soltanto dalla lista dei previsti.")) return;
+        register.disabled = true;
+        registrationError.textContent = "";
+        let registered;
+        try {
+          registered = await state.database.registerPlannedMovement({ plannedId: movement.id, movementId: createId() });
+        } catch {
+          register.disabled = false;
+          registrationError.textContent = "Non è stato possibile registrare il movimento previsto.";
+          return;
+        }
+        state.editingPlannedMovementId = null;
+        await state.refreshAfterSave(() => proposeBalanceForNewMovement(state, registered));
+      });
       const more = document.createElement("details"); more.className = "planned-more-actions"; const summary = document.createElement("summary"); summary.setAttribute("aria-label", "Altre azioni per il movimento previsto"); summary.textContent = "•••"; const menu = element("div", "planned-action-menu"); menu.append(edit); if (movement.recurringTemplateId) { const recurrence = button("Modifica ricorrenza", "Modifica ricorrenza", "planned-menu-button"); recurrence.addEventListener("click", () => { state.current = "settings"; state.recurringPlannedPanel = true; state.editingRecurringTemplateId = movement.recurringTemplateId; render(); }); menu.append(recurrence); } menu.append(remove); more.append(summary, menu);
       actions.append(value, register, more);
     }
@@ -513,20 +576,133 @@ function monthSelector(state, render) {
   previous.addEventListener("click", () => { state.selectedMonth = shiftMonth(state.selectedMonth, -1); render(); }); next.addEventListener("click", () => { state.selectedMonth = shiftMonth(state.selectedMonth, 1); render(); }); selector.append(previous, label, next); return selector;
 }
 
-function movementForm(state, render, editing = null, { planned = false } = {}) {
+function movementForm(state, render, editing = null, { planned = false, assistant, dismiss } = {}) {
   const form = element("form", "position-form");
   if (editing) form.append(element("h2", "setting-title", `Modifica ${planned ? "previsto" : "movimento"}`));
-  const kind = selectField("Tipo", "kind", [["expense", "Uscita"], ["income", "Entrata"]]); const expenseType = selectField("Tipologia di spesa", "expenseType", [["fixed", "Fissa"], ["variable", "Variabile"], ["extraordinary", "Straordinaria"]]); const category = selectField("Categoria", "category", []);
-  const amount = inputField("Importo (€)", "amount", "text", "0,00"); amount.input.inputMode = "decimal"; const date = inputField("Data", "date", "date", ""); date.input.value = defaultCivilDateForMonth(state.selectedMonth); const description = inputField("Descrizione (facoltativa)", "description", "text", ""); description.input.required = false;
-  const error = element("p", "form-error"); error.setAttribute("role", "alert"); const submit = button(editing ? "Salva modifiche" : "Salva movimento", editing ? "Salva modifiche" : "Salva movimento", "primary-button"); submit.type = "submit";
-  const updateCategories = () => { const isExpense = kind.input.value === "expense"; expenseType.wrapper.hidden = !isExpense; expenseType.input.required = isExpense; category.input.replaceChildren(); const available = state.categories.filter((item) => !item.archived && item.kind === kind.input.value && (!isExpense || item.expenseType === expenseType.input.value)); for (const item of available) { const option = document.createElement("option"); option.value = item.id; option.textContent = item.name; category.input.append(option); } };
-  kind.input.addEventListener("change", updateCategories); expenseType.input.addEventListener("change", updateCategories);
-  if (editing) { kind.input.value = editing.kind; expenseType.input.value = editing.expenseType ?? "fixed"; amount.input.value = String(editing.amountCents / 100).replace(".", ","); date.input.value = editing.date; description.input.value = editing.description ?? ""; }
-  updateCategories(); if (editing) category.input.value = editing.categoryId;
-  const formActions = element("div", "form-actions"); if (editing) { const cancel = button("Annulla", "Annulla modifica", "secondary-button"); cancel.addEventListener("click", () => { if (planned) state.editingPlannedMovementId = null; else state.editingMovementId = null; render(); }); formActions.append(cancel); } formActions.append(submit); form.append(kind.wrapper, expenseType.wrapper, category.wrapper, amount.wrapper, date.wrapper, description.wrapper, error, formActions);
-  form.addEventListener("submit", async (event) => { event.preventDefault(); error.textContent = ""; submit.disabled = true; try { const now = new Date().toISOString(); const movement = { id: editing?.id ?? createId(), kind: kind.input.value, amountCents: parseEuroToCents(amount.input.value), categoryId: category.input.value, date: date.input.value, description: description.input.value.trim() || undefined, createdAt: editing?.createdAt ?? now, updatedAt: now }; if (editing?.recurringTemplateId) Object.assign(movement, { recurringTemplateId: editing.recurringTemplateId, recurrenceMonth: editing.recurrenceMonth, occurrenceKey: editing.occurrenceKey }); if (movement.kind === "expense") movement.expenseType = expenseType.input.value; if (planned) assertPlannedMovement(movement); else assertMovement(movement); await state.database.put(planned ? STORE.plannedMovements : STORE.movements, movement); state.editingMovementId = null; state.editingPlannedMovementId = null; state.addingMovement = false; state.addingPlannedMovement = false; await state.refreshPositions(); } catch (exception) { error.textContent = exception.message || "Non è stato possibile salvare il movimento."; submit.disabled = false; } });
+  const kind = selectField("Tipo", "kind", [["expense", "Uscita"], ["income", "Entrata"]]);
+  const expenseType = selectField("Tipologia di spesa", "expenseType", [["fixed", "Fissa"], ["variable", "Variabile"], ["extraordinary", "Straordinaria"]]);
+  const category = selectField("Categoria", "category", []);
+  const amount = inputField("Importo (€)", "amount", "text", "0,00");
+  amount.input.inputMode = "decimal";
+  const date = inputField("Data", "date", "date", "");
+  date.input.value = assistant ? todayCivilDate() : defaultCivilDateForMonth(state.selectedMonth);
+  const description = inputField("Descrizione (facoltativa)", "description", "text", "");
+  description.input.required = false;
+  const error = element("p", "form-error");
+  error.setAttribute("role", "alert");
+  const submitLabel = editing ? "Salva modifiche" : "Salva movimento";
+  const submit = button(submitLabel, submitLabel, "primary-button");
+  submit.type = "submit";
+  const selectedKind = () => assistant?.movement.kind ?? kind.input.value;
+  const updateCategories = () => {
+    const isExpense = selectedKind() === "expense";
+    expenseType.wrapper.hidden = !isExpense;
+    expenseType.input.required = isExpense;
+    category.input.replaceChildren();
+    const available = state.categories.filter((item) => matchesMovementCategory(item, {
+      kind: selectedKind(), expenseType: expenseType.input.value
+    }));
+    for (const item of available) {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.name;
+      category.input.append(option);
+    }
+    if (assistant) {
+      submit.disabled = !available.length;
+      error.textContent = available.length ? "" : "Nessuna categoria attiva per questa tipologia.";
+    }
+  };
+  kind.input.addEventListener("change", updateCategories);
+  expenseType.input.addEventListener("change", updateCategories);
+  if (editing) {
+    kind.input.value = editing.kind;
+    expenseType.input.value = editing.expenseType ?? "fixed";
+    amount.input.value = formatEuroInput(editing.amountCents);
+    date.input.value = editing.date;
+    description.input.value = editing.description ?? "";
+  }
+  updateCategories();
+  if (editing) category.input.value = editing.categoryId;
+  const formActions = element("div", "form-actions");
+  if (editing || assistant) {
+    const cancel = button("Annulla", "Annulla", "secondary-button");
+    cancel.addEventListener("click", () => {
+      if (assistant) {
+        dismiss();
+      } else {
+        if (planned) state.editingPlannedMovementId = null;
+        else state.editingMovementId = null;
+        render();
+      }
+    });
+    formActions.append(cancel);
+  }
+  formActions.append(submit);
+  if (assistant) {
+    const income = selectedKind() === "income";
+    form.append(
+      element("strong", income ? "positive" : "negative", `${income ? "Entrata" : "Uscita"} · ${hidden(state, formatEuro(assistant.movement.amountCents))}`),
+      element("p", "feature-note", "Il saldo del conto è già stato aggiornato."),
+      expenseType.wrapper, category.wrapper
+    );
+  } else {
+    form.append(kind.wrapper, expenseType.wrapper, category.wrapper, amount.wrapper);
+  }
+  form.append(date.wrapper, description.wrapper, error, formActions);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (submit.disabled || (assistant && (assistant.busy || state.assistant !== assistant))) return;
+    error.textContent = "";
+    submit.disabled = true;
+    if (assistant) assistant.busy = true;
+    const now = new Date().toISOString();
+    const movement = {
+      id: editing?.id ?? createId(),
+      kind: selectedKind(),
+      amountCents: assistant?.movement.amountCents ?? parseEuroToCents(amount.input.value),
+      categoryId: category.input.value,
+      date: date.input.value,
+      description: description.input.value.trim() || undefined,
+      createdAt: editing?.createdAt ?? now,
+      updatedAt: now
+    };
+    if (editing?.recurringTemplateId) {
+      Object.assign(movement, {
+        recurringTemplateId: editing.recurringTemplateId,
+        recurrenceMonth: editing.recurrenceMonth,
+        occurrenceKey: editing.occurrenceKey
+      });
+    }
+    if (movement.kind === "expense") movement.expenseType = expenseType.input.value;
+    try {
+      if (assistant) {
+        await state.database.addAssistedMovement(movement);
+      } else {
+        if (planned) assertPlannedMovement(movement);
+        else assertMovement(movement);
+        await state.database.put(planned ? STORE.plannedMovements : STORE.movements, movement);
+      }
+    } catch (exception) {
+      error.textContent = assistant
+        ? `Il saldo è già aggiornato. ${exception.message || "Non è stato possibile salvare il movimento."}`
+        : exception.message || "Non è stato possibile salvare il movimento.";
+      if (assistant) assistant.busy = false;
+      submit.disabled = false;
+      return;
+    }
+    if (assistant && state.assistant === assistant) state.assistant = null;
+    state.editingMovementId = null;
+    state.editingPlannedMovementId = null;
+    state.addingMovement = false;
+    state.addingPlannedMovement = false;
+    await state.refreshAfterSave(() => {
+      if (!planned && !editing && !assistant) proposeBalanceForNewMovement(state, movement);
+    });
+  });
   return form;
 }
+
 function analysisView(state, render) {
   const section = element("section", "settings-list");
   section.className = "analysis-layout";
@@ -885,16 +1061,8 @@ function expenseBreakdownAnalysisCard(state) {
 
 function shortChartDate(civilDate) { return `${civilDate.slice(8, 10)}/${civilDate.slice(5, 7)}/${civilDate.slice(2, 4)}`; }
 
-function latestSnapshotForDate(snapshots, effectiveDate) {
-  return snapshots.filter((snapshot) => snapshot.effectiveDate === effectiveDate).sort((left, right) => `${right.createdAt}${right.id}`.localeCompare(`${left.createdAt}${left.id}`))[0];
-}
-
 function compareSnapshotsDescending(left, right) {
   return `${right.effectiveDate}${right.createdAt ?? ""}${right.id}`.localeCompare(`${left.effectiveDate}${left.createdAt ?? ""}${left.id}`);
-}
-
-function snapshotItemsFor(snapshotId, positions) {
-  return positions.map((position) => ({ id: createId(), snapshotId, positionId: position.id, type: position.type, name: position.name, valueCents: position.currentValueCents, investedCapitalCents: position.investedCapitalCents ?? null, depositType: position.depositType ?? null, valuedOn: position.valuedOn }));
 }
 
 function pendingView(title, copy, note) {
@@ -934,6 +1102,7 @@ function settingsView(state, render) {
       row.addEventListener("click", () => { state[field] = true; render(); });
       group.append(row);
     }
+    if (title === "Movimenti") group.append(assistantPreference(state));
     section.append(group);
   }
   section.append(storageProtectionRow(state, render));
@@ -1116,14 +1285,11 @@ function selectField(label, name, options) { const wrapper = element("label", "f
 function positionTypeLabel(type) { return { checking: "Conto corrente", deposit: "Conto deposito", etf: "ETF", bond: "Obbligazione", cash: "Contanti" }[type] ?? type; }
 function shiftMonth(month, offset) { const [year, monthNumber] = month.split("-").map(Number); const date = new Date(year, monthNumber - 1 + offset, 1); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`; }
 function formatMonth(month) { const [year, monthNumber] = month.split("-").map(Number); return new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric" }).format(new Date(year, monthNumber - 1, 1)); }
-function modal(title, content, close) { const overlay = element("section", "modal-overlay"); overlay.setAttribute("role", "dialog"); overlay.setAttribute("aria-modal", "true"); overlay.setAttribute("aria-label", title); const panel = element("div", "modal-panel"); const header = element("div", "modal-header"); const closeButton = button("×", "Chiudi", "icon-button"); closeButton.addEventListener("click", close); header.append(element("h2", "setting-title", title), closeButton); panel.append(header, content); overlay.append(panel); return overlay; }
 function downloadJson(data, filename) { const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 0); }
 function downloadText(data, filename, type) { const url = URL.createObjectURL(new Blob([data], { type })); const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 0); }
 function backupFilename(encrypted = false, now = new Date()) { const pad = (value) => String(value).padStart(2, "0"); const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`; return `Capitale_backup_${stamp}${encrypted ? ".encrypted" : ""}.json`; }
 async function markBackupPrepared(state) { const value = new Date().toISOString(); await state.database.put(STORE.settings, { key: "backup.lastExportPreparedAt", value }); state.settings = [...state.settings.filter((item) => item.key !== "backup.lastExportPreparedAt"), { key: "backup.lastExportPreparedAt", value }]; }
 function createId() { return globalThis.crypto?.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(16).slice(2)}`; }
 function hidden(state, value) { return state.amountsHidden && /[€—\d]/.test(value) ? "••••••" : value; }
-function element(tag, className = "", text = "") { const node = document.createElement(tag); if (className) node.className = className; if (text) node.textContent = text; return node; }
-function button(text, label, className) { const node = element("button", className, text); node.type = "button"; node.setAttribute("aria-label", label); return node; }
 
 export function renderFatalError(root, error) { root.replaceChildren(); const panel = element("section", "error-panel"); panel.append(element("h1", "page-title", "Archivio locale non disponibile"), element("p", "", error.message || "Riprova dopo aver verificato le impostazioni del browser.")); root.append(panel); }

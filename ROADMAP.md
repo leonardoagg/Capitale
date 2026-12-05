@@ -1,6 +1,6 @@
 # Capitale — Roadmap di sviluppo V1.0
 
-**Stato corrente:** sviluppo in corso. M3, M4, M4P e M6 sono completate in ambiente automatico; restano verifiche browser e iPhone trasversali prima di una release quotidiana. Non ci sono date di consegna prestabilite.
+**Stato corrente:** sviluppo in corso. L’inserimento assistito M4A è verificato in ambiente automatico e in browser. Restano le verifiche trasversali e il collaudo su iPhone prima di una release quotidiana.
 
 Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in ordine, con incrementi utilizzabili e testabili. Le milestone non sono una richiesta di creare funzionalità ulteriori. Aggiornare le checkbox con evidenza dei test effettivamente eseguiti; distinguere test automatizzati, browser desktop e verifiche su iPhone reale.
 
@@ -42,7 +42,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Calcoli: totale, liquidità disponibile/vincolata, investimenti, capitale, plus/minusvalenza e percentuale semplice. — Calcoli in centesimi e percentuale assente quando il capitale è nullo.
 - [x] Test: somme, valori nulli/negativi dove ammessi, capitale zero, vendite parziali tramite aggiornamento manuale del costo, archiviazione, più snapshot nella stessa data, correzione/eliminazione ultimo snapshot, rollback su errore. — 31 test automatici superati il 2026-11-29, inclusa verifica di rollback IndexedDB.
 
-**Gate:** gli esempi patrimoniali delle specifiche coincidono; lo storico resta immutato salvo correzione esplicita; nessuna generazione di movimenti; totale corrente coerente fra schermate.
+**Gate:** gli esempi patrimoniali coincidono, le fotografie precedenti richiedono correzione esplicita, il totale corrente è coerente fra schermate e un movimento aggiuntivo richiede conferma tramite M4A.
 
 ## M4 — Movimenti mensili
 
@@ -54,7 +54,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Selettore mese, totali registrati, bilancio, ripartizione fisse/variabili/straordinarie.
 - [x] Test: confini mese/anno, date locali, modifica importo/data, eliminazione, categorie archiviate, mesi vuoti, importi non validi e indipendenza dal patrimonio. — 34 test automatici superati il 2026-11-29.
 
-**Gate:** gli esempi di movimenti delle specifiche coincidono; una spesa non cambia alcun saldo patrimoniale; nessun automatismo o budget.
+**Gate:** gli esempi di movimenti delle specifiche coincidono. Un aggiornamento del saldo a partire da un nuovo movimento richiede la conferma separata di M4A.
 
 ## M4P — Movimenti previsti
 
@@ -69,6 +69,14 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Testare una tantum, ricorrenze 29–31, creazione nel mese corrente, assenza di futuro/backfill, idempotenza, conversione, indipendenza, migrazione e backup/restore. — 46 test automatici superati il 2026-11-30; demo browser desktop verificata.
 
 **Gate:** istanze previste e movimenti registrati restano distinti; una conversione è atomica; nessuna previsione altera il patrimonio; nessun mese futuro è precompilato.
+
+## M4A — Inserimento assistito tra conti e movimenti
+
+- [x] Proporre la registrazione di una variazione del saldo da una modifica singola di conto corrente o contanti e proporre un nuovo saldo da un movimento effettivo, inclusa la conversione esplicita di un previsto.
+- [x] Verificare esclusioni, rifiuto, annullamento, riconferma in caso di saldo aggiornato, completezza della fotografia odierna e indipendenza delle modifiche successive.
+- [x] Persistenza della preferenza, compatibilità dei backup storici, rollback e revisioni webhook verificati con `npm test`: 113 superati, 0 falliti, il 2026-12-05.
+- [x] Verificare interfaccia e bundle. Chrome a 320, 390 e 1280 px e WebKit a 390 px. Chrome ha coperto anche importi oscurati, PIN, salvataggi offline, demo separata e aggiornamento v63 → v64 con dati esistenti.
+- [ ] Ripetere i due flussi in Safari e nella PWA standalone su iPhone reale, inclusi tastiera, safe area, blocco PIN e riapertura offline. La procedura è nella [nota di collaudo](docs/account-movement-assistant.md).
 
 ## M5 — Home e Analisi
 
@@ -159,6 +167,7 @@ La revisione dei filtri del 2026-12-02 è verificata con `node --test` e Chrome 
 | M3 Patrimonio | Completata in ambiente automatico | Inserimento, modifica, archiviazione, aggiornamento massivo, storico, schede dettaglio e casi limite testati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4 Movimenti | Completata in ambiente automatico | Inserimento, modifica, eliminazione, selettore mese, categorie personalizzate e test di confine completati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4P Movimenti previsti | Completata in ambiente automatico e browser desktop | Schema 2, flussi locali, ricorrenze non precompilate, backup/CSV, demo e 46 test automatici verificati il 2026-11-30. Restano il collaudo Safari/iPhone trasversale di M7. |
+| M4A Inserimento assistito | Verificata in ambiente automatico e in browser | Conferme indipendenti, snapshot atomico, preferenza, backup compatibili e bundle allineato. Collaudo su iPhone reale pendente. |
 | M5 Home e Analisi | In corso | Sostituito il confronto tra entrate e uscite con il Bilancio mensile, dotato di filtro autonomo e riepiloghi. Restano il collaudo complessivo dei grafici e la verifica su iPhone reale. |
 | M6 Backup e sicurezza | In corso | Backup JSON/cifrato, restore validato, fixture storiche v1/v2, CI, CSV, promemoria, PIN, protezione dello storage e pulizia locale con doppia conferma implementati e testati. Restano da verificare esportazione/condivisione con esito osservabile e i collaudi browser/iPhone trasversali di M7. |
 | M7 Collaudo | Da iniziare | |

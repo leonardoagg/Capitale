@@ -5,6 +5,25 @@ const LIQUIDITY_TYPES = new Set(["checking", "deposit", "cash"]);
 
 export const WEALTH_TYPE_LABELS = Object.freeze({ checking: "Conti correnti", deposit: "Conti deposito", cash: "Contanti", etf: "ETF", bond: "Obbligazioni" });
 
+export function latestSnapshotForDate(snapshots, effectiveDate) {
+  return snapshots.filter((snapshot) => snapshot.effectiveDate === effectiveDate)
+    .sort((left, right) => `${right.createdAt}${right.id}`.localeCompare(`${left.createdAt}${left.id}`))[0];
+}
+
+export function snapshotItemsFor(snapshotId, positions, createId) {
+  return positions.map((position) => ({
+    id: createId(),
+    snapshotId,
+    positionId: position.id,
+    type: position.type,
+    name: position.name,
+    valueCents: position.currentValueCents,
+    investedCapitalCents: position.investedCapitalCents ?? null,
+    depositType: position.depositType ?? null,
+    valuedOn: position.valuedOn
+  }));
+}
+
 export function calculateWealthSummary(positions) {
   const active = positions.filter((position) => position.status !== "archived");
   const totalCents = sumCents(active.map((position) => position.currentValueCents));

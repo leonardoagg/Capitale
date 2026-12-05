@@ -16,14 +16,30 @@ export function parseEuroToCents(value, { allowNegative = false } = {}) {
 
 export function formatEuro(cents, { signDisplay = "auto" } = {}) {
   if (!Number.isSafeInteger(cents)) return "—";
+  const { euros, fraction } = splitCents(cents);
   return new Intl.NumberFormat("it-IT", {
     style: "currency",
     currency: "EUR",
-    signDisplay,
+    signDisplay: signDisplay === "exceptZero" && cents !== 0 ? "always" : signDisplay,
     useGrouping: "always",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
-  }).format(cents / 100);
+  }).formatToParts(euros).map((part) => part.type === "fraction" ? fraction : part.value).join("");
+}
+
+export function formatEuroInput(cents) {
+  if (!Number.isSafeInteger(cents)) return "";
+  const { euros, fraction } = splitCents(cents);
+  return `${cents < 0 ? "-" : ""}${Math.abs(euros)},${fraction}`;
+}
+
+function splitCents(cents) {
+  const remainder = cents % 100;
+  const euros = (cents - remainder) / 100;
+  return {
+    euros: euros === 0 && (cents < 0 || Object.is(cents, -0)) ? -0 : euros,
+    fraction: String(Math.abs(remainder)).padStart(2, "0")
+  };
 }
 
 export function sumCents(values) {

@@ -20,7 +20,8 @@ Capitale è una PWA locale per la gestione personale di patrimonio e movimenti m
 - Entrate e uscite registrate manualmente, con categorie personalizzabili e tre tipologie di spesa.
 - Riepiloghi mensili separati dal patrimonio.
 - Movimenti previsti una tantum e ricorrenti, sempre distinti dai registrati.
-- Conversione atomica di un previsto in movimento registrato, senza modificare il patrimonio.
+- Conversione atomica di un previsto in movimento registrato.
+- Inserimento assistito tra conti correnti o contanti e movimenti effettivi, attivo di default e disattivabile in **Impostazioni → Movimenti**.
 
 ### Home e analisi
 
@@ -40,7 +41,7 @@ Capitale è una PWA locale per la gestione personale di patrimonio e movimenti m
 
 ## Limiti importanti
 
-- Patrimonio e movimenti sono sistemi indipendenti: una spesa non modifica un saldo e un aggiornamento patrimoniale non crea movimenti.
+- Patrimonio e Movimenti restano indipendenti. L’assistente esegue un secondo salvataggio solo dopo la conferma esplicita. Aggiornamento massivo, conti deposito, investimenti, fotografie, previsti non registrati e modifiche o cancellazioni successive dei movimenti sono esclusi.
 - La persistenza concessa dal browser riduce il rischio di eliminazione automatica dello storage, ma non è garantita e non sostituisce mai un backup esportato.
 - Safari, l'uso fuori da HTTPS, la rimozione dell'app e le politiche di spazio del dispositivo possono rendere i dati locali non recuperabili.
 - Nessuna sincronizzazione tra dispositivi: Safari e PWA installata possono avere archivi separati.
@@ -77,12 +78,14 @@ In alternativa, quando le dipendenze sono già presenti:
 node --test
 ```
 
-La suite usa `fake-indexeddb` esclusivamente in sviluppo; l'app distribuita non ha dipendenze runtime esterne.
+La suite usa `fake-indexeddb` per la persistenza e `jsdom` per i test dell’interfaccia. Entrambe sono dipendenze di sviluppo.
 Include fixture storiche sintetiche di backup JSON e cifrati, test di ripristino verso il formato corrente, migrazione diretta IndexedDB e rollback atomico. Gli stessi test sono eseguiti da GitHub Actions a ogni push e pull request.
 
 ### Demo sintetica
 
 Per esplorare le schermate senza dati personali, apri `http://localhost:8080/demo.html`. La demo utilizza un database IndexedDB separato e fixture sintetiche; dettagli in [docs/demo-data.md](docs/demo-data.md).
+
+Per provare l’assistente, modifica il saldo di **Conto principale** da Patrimonio e accetta la proposta per registrare il movimento. Poi crea una nuova entrata o uscita da Movimenti, scegli il conto o i contanti e conferma l’anteprima. Ripeti annullando il secondo passaggio per verificare che il primo salvataggio resti valido. Per provare senza proposte, disattiva la preferenza in **Impostazioni → Movimenti**.
 
 ## Distribuzione
 
@@ -94,4 +97,5 @@ GitHub Pages è un canale previsto ma non è attualmente configurato o verificat
 
 - [SPECIFICATIONS.md](SPECIFICATIONS.md): requisiti funzionali e tecnici.
 - [ROADMAP.md](ROADMAP.md): stato delle milestone e verifiche pendenti.
+- [Inserimento assistito tra conti e movimenti](docs/account-movement-assistant.md).
 - [docs/](docs): decisioni e note di implementazione.
