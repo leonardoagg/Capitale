@@ -1,4 +1,4 @@
-const CACHE_NAME = "capitale-shell-v65";
+const CACHE_NAME = "capitale-shell-v66";
 const APP_SHELL = [
   "./index.html",
   "./demo.html",
@@ -17,7 +17,8 @@ const APP_SHELL = [
   "./css/chart.css",
   "./css/storage.css",
   "./js/app.js",
-  "./js/pwa-start.js?v=65",
+  "./js/app-version.js",
+  "./js/pwa-start.js?v=66",
   "./js/demo-app.js",
   "./js/demo/fixture.js",
   "./js/db/database.js",

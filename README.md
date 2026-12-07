@@ -108,11 +108,14 @@ GitHub Pages è un canale previsto ma non è attualmente configurato o verificat
 
 ## Versionamento
 
+In fondo alle **Impostazioni** è indicata la versione di Capitale in uso, anche offline. Confrontala con la versione prevista nel [changelog](CHANGELOG.md) o nel tag della versione distribuita.
+
 Ogni merge in `main` produce una nuova versione dell’app. Prendi come base la versione in `package.json` su `main` e aggiorna la pull request prima della merge:
 
 1. Incrementa la patch per correzioni e miglioramenti circoscritti (`1.0.0` → `1.0.1`) o la minor per nuove funzionalità e cambiamenti significativi (`1.0.0` → `1.1.0`). Esegui `npm version <versione> --no-git-tag-version` per aggiornare `package.json` e `package-lock.json` insieme.
-2. Aggiungi in testa al [changelog](CHANGELOG.md) una sezione `## [versione] - YYYY-MM-DD` con la data e un riepilogo delle modifiche. Conserva le voci precedenti.
-3. Esegui `npm test` e attendi i controlli GitHub Actions della pull request. Se `main` avanza nel frattempo, aggiorna il branch e ricalcola la versione prima della merge.
-4. Dopo la merge e i test su `main`, GitHub Actions crea il tag Git annotato `v<versione>` sul commit integrato. Per verificare la creazione, controlla il job `release-tag` e l’elenco dei tag del repository.
+2. Aggiorna `APP_VERSION` in `js/app-version.js` e aggiungi in testa al [changelog](CHANGELOG.md) una sezione `## [versione] - YYYY-MM-DD` con la data e un riepilogo delle modifiche. Conserva le voci precedenti.
+3. Incrementa la revisione della cache in `sw.js` e `js/pwa-start.js`. Allinea il parametro `?v=` in `index.html`, `demo.html` e nell’elenco della cache di `sw.js`. Sincronizza questi file e `js/app-version.js` nella copia statica per Home Assistant.
+4. Esegui `npm test` e attendi i controlli GitHub Actions della pull request. Se `main` avanza nel frattempo, aggiorna il branch e ricalcola la versione e la revisione della cache prima della merge.
+5. Dopo la merge e i test su `main`, GitHub Actions crea il tag Git annotato `v<versione>` sul commit integrato. Per verificare la creazione, controlla il job `release-tag` e l’elenco dei tag del repository.
 
 Lo schema IndexedDB, il formato dei backup e la revisione della cache del service worker seguono ciascuno il proprio versionamento. Il tag identifica il codice sorgente della versione. La checklist di distribuzione è nella [roadmap](ROADMAP.md).

@@ -35,6 +35,8 @@ Barra inferiore persistente con quattro sezioni: **Home**, **Patrimonio**, **Mov
 | Analisi | Grafici patrimoniali e dei movimenti, distinti per contesto |
 | Impostazioni | Categorie, inserimento assistito, privacy/PIN, backup, esportazione e ripristino |
 
+In fondo alle Impostazioni, mostrare la versione dell’app in uso anche offline.
+
 ## 3. Patrimonio
 
 ### 3.1 Posizioni finanziarie

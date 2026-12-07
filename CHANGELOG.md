@@ -1,5 +1,9 @@
 # Registro delle modifiche di Capitale
 
+## [1.0.1] - 2026-12-07
+
+- Mostrata in fondo alle Impostazioni la versione di Capitale in uso, disponibile anche offline.
+
 ## [1.0.0] - 2026-12-07
 
 - Prima versione registrata di Capitale. La PWA usa IndexedDB per i dati locali e un service worker per l’apertura offline dopo il primo caricamento.
