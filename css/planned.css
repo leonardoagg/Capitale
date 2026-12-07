@@ -150,75 +150,7 @@
   cursor: pointer;
 }
 
-.planned-more-actions { position: relative; }
-.planned-more-actions summary,.registered-more-actions summary {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--card-raised);
-  color: var(--muted);
-  cursor: pointer;
-  list-style: none;
-}
-
-.planned-more-actions summary::-webkit-details-marker,.registered-more-actions summary::-webkit-details-marker { display: none; }
-.planned-more-actions[open] summary,.registered-more-actions[open] summary { color: var(--text); border-color: var(--info); }
-.planned-action-menu {
-  position: absolute;
-  z-index: 3;
-  top: 40px;
-  right: 0;
-  display: grid;
-  min-width: 168px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #20242d;
-  box-shadow: 0 12px 24px rgba(0, 0, 0, .32);
-}
-
-.planned-menu-button {
-  min-height: 40px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-  color: var(--text);
-  padding: 0 12px;
-  text-align: left;
-  font-size: .8rem;
-  cursor: pointer;
-}
-
-.planned-menu-button:last-child { border-bottom: 0; }
-.registered-more-actions { position: relative; }
-.registered-action-menu {
-  position: absolute;
-  z-index: 3;
-  top: 40px;
-  right: 0;
-  display: grid;
-  min-width: 132px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #20242d;
-  box-shadow: 0 12px 24px rgba(0, 0, 0, .32);
-}
-
-.registered-menu-button {
-  min-height: 40px;
-  border: 0;
-  background: transparent;
-  padding: 0 12px;
-  text-align: left;
-  font-size: .8rem;
-  cursor: pointer;
-}
-
-.planned-menu-button:focus-visible,.register-planned-button:focus-visible,.planned-more-actions summary:focus-visible,.registered-edit-button:focus-visible,.registered-more-actions summary:focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
+.register-planned-button:focus-visible, .registered-edit-button:focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
 
 @media (max-width: 390px) {
   .planned-movement-row { align-items: flex-start; }

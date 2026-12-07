@@ -28,3 +28,58 @@
 .assistant-accounts{min-width:0;margin:0;padding:0;border:0}
 .assistant-account{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto);align-items:center;gap:10px;min-height:54px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .assistant-account input{width:18px;height:18px;accent-color:var(--liquid)}
+
+.action-sheet-trigger {
+  width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card-raised);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.action-sheet-trigger:disabled { opacity: .6; cursor: wait; }
+
+.action-sheet.modal-overlay {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  grid-template-rows: minmax(0, 1fr);
+  color: var(--text);
+}
+
+.action-sheet:not([open]) { display: none; }
+.action-sheet::backdrop { background: transparent; }
+html:has(.action-sheet[open]) { overflow: hidden; }
+
+.action-sheet > .modal-panel {
+  width: min(100%, 490px);
+  max-height: min(100%, 92dvh);
+  margin: 0 auto;
+  padding: 14px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  border-radius: 22px 22px 0 0;
+}
+
+.action-sheet .modal-header { gap: 12px; }
+.action-sheet .modal-header h2 { overflow-wrap: anywhere; }
+.action-sheet .modal-header button { flex: none; }
+.action-sheet-actions { display: grid; gap: 6px; }
+
+.action-sheet-button {
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  padding: 8px 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.action-sheet-button.danger-button { color: var(--loss); }

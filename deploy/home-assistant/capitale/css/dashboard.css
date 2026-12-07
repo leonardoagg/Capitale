@@ -211,8 +211,8 @@
 .nav-item .ui-icon { width: 21px; height: 21px; }
 .nav-label { font-size: .69rem; font-weight: 600; }
 :where(button, summary):focus-visible { outline: 2px solid var(--gain); outline-offset: 2px; }
-.registered-edit-button, .register-planned-button, .planned-more-actions summary, .registered-more-actions summary, .action-button, .movement-tab { min-height: 44px; }
-.planned-more-actions summary, .registered-more-actions summary, .action-button { min-width: 44px; }
+.registered-edit-button, .register-planned-button, .action-button, .movement-tab { min-height: 44px; }
+.action-button { min-width: 44px; }
 .modal-panel { overscroll-behavior: contain; }
 .modal-overlay { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 .position-row { overflow-wrap: anywhere; }

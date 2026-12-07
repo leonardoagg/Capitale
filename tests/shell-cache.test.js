@@ -57,7 +57,7 @@ test("la shell offline serve la demo e le risorse grafiche dal proprio sottoperc
 
 test("il pacchetto Home Assistant include gli stessi filtri e la stessa shell offline", async () => {
   const bundle = new URL("../deploy/home-assistant/capitale/", import.meta.url);
-  for (const path of ["demo.html", "index.html", "css/chart.css", "css/sections.css", "js/app-version.js", "js/domain/movements.js", "js/domain/wealth.js", "js/domain/monthly-consolidation.js", "js/pwa-start.js", "js/ui/shell.js", "sw.js"]) {
+  for (const path of ["demo.html", "index.html", "css/chart.css", "css/planned.css", "css/dashboard.css", "css/sections.css", "js/app-version.js", "js/domain/movements.js", "js/domain/wealth.js", "js/domain/monthly-consolidation.js", "js/pwa-start.js", "js/ui/shell.js", "sw.js"]) {
     const [source, deployed] = await Promise.all([
       readFile(new URL("../" + path, import.meta.url)),
       readFile(new URL(path, bundle))

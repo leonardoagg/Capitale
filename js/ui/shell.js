@@ -1,5 +1,5 @@
 import { icon, svgNode, timelineAxis, wealthPlotPoints } from "./graphics.js";
-import { button, element, modal } from "./components.js";
+import { actionSheet, button, element, modal } from "./components.js";
 import { assistantDialog, assistantPreference, proposeBalanceForNewMovement, proposeMovementForBalanceEdit } from "./account-movement-assistant.js";
 import { webhookPanel } from "./webhook-panel.js";
 import { PLANNED_BEFORE_KEY, STORE } from "../db/schema.js";
@@ -622,38 +622,70 @@ function movementsView(state, render) {
     context.append(document.createTextNode(details.typeLabel));
     copy.append(element("strong", "position-name movement-title", details.title), context, element("p", "metric-detail", isPlanned ? `${formatCivilDate(movement.date)} · ${movement.recurringTemplateId ? "Ricorrente" : "Una tantum"}` : formatCivilDate(movement.date)));
     const actions = element("div", isPlanned ? "planned-row-actions" : "registered-row-actions");
-    const edit = button("Modifica", `Modifica movimento ${category?.name ?? ""}`, isPlanned ? "planned-menu-button" : "registered-edit-button"); edit.addEventListener("click", () => { if (isPlanned) state.editingPlannedMovementId = movement.id; else state.editingMovementId = movement.id; render(); });
-    const remove = button("Elimina", `Cancella movimento ${category?.name ?? ""}`, isPlanned ? "planned-menu-button danger-button" : "registered-menu-button danger-button"); remove.addEventListener("click", async () => { if (!window.confirm(`Cancellare definitivamente ${isPlanned ? "questo previsto" : "questo movimento"}?`)) return; await state.database.delete(isPlanned ? STORE.plannedMovements : STORE.movements, movement.id); if (isPlanned) state.editingPlannedMovementId = null; else state.editingMovementId = null; await state.refreshPositions(); });
-    const value = element("strong", `position-value ${movement.kind === "expense" ? "negative" : "positive"}`, `${movement.kind === "expense" ? "−" : "+"}${hidden(state, formatEuro(movement.amountCents))}`);
-    if (!isPlanned) {
-      const more = document.createElement("details"); more.className = "registered-more-actions"; const summary = document.createElement("summary"); summary.setAttribute("aria-label", "Altre azioni per il movimento registrato"); summary.textContent = "•••"; const menu = element("div", "registered-action-menu"); menu.append(remove); more.append(summary, menu);
-      actions.append(value, edit, more);
+    const editMovement = () => {
+      if (isPlanned) state.editingPlannedMovementId = movement.id;
+      else state.editingMovementId = movement.id;
+      render();
+    };
+    const actionError = element("p", "form-error assistant-message");
+    actionError.setAttribute("role", "alert");
+    copy.append(actionError);
+    const removeMovement = async () => {
+      if (!window.confirm(`Cancellare definitivamente ${isPlanned ? "questo previsto" : "questo movimento"}?`)) return;
+      more.disabled = true;
+      actionError.textContent = "";
+      try {
+        await state.database.delete(isPlanned ? STORE.plannedMovements : STORE.movements, movement.id);
+      } catch {
+        more.disabled = false;
+        actionError.textContent = "Non è stato possibile eliminare il movimento.";
+        more.focus({ preventScroll: true });
+        return;
+      }
+      if (isPlanned && state.editingPlannedMovementId === movement.id) state.editingPlannedMovementId = null;
+      if (!isPlanned && state.editingMovementId === movement.id) state.editingMovementId = null;
+      await state.refreshAfterSave();
+    };
+    const moreActions = [];
+    if (isPlanned) {
+      moreActions.push({ label: "Modifica", run: editMovement });
+      if (movement.recurringTemplateId) {
+        moreActions.push({ label: "Modifica ricorrenza", run: () => {
+          state.current = "settings";
+          state.recurringPlannedPanel = true;
+          state.editingRecurringTemplateId = movement.recurringTemplateId;
+          render();
+        } });
+      }
     }
-    else {
+    moreActions.push({ label: "Elimina", run: removeMovement, danger: true });
+    const more = actionSheet(`Azioni per ${details.title}`, `Altre azioni per ${details.title}`, moreActions);
+    const value = element("strong", `position-value ${movement.kind === "expense" ? "negative" : "positive"}`, `${movement.kind === "expense" ? "−" : "+"}${hidden(state, formatEuro(movement.amountCents))}`);
+    actions.append(value);
+    if (!isPlanned) {
+      const edit = button("Modifica", `Modifica movimento ${category?.name ?? ""}`, "registered-edit-button");
+      edit.addEventListener("click", editMovement);
+      actions.append(edit);
+    } else if (!readOnly) {
       const register = button("Registra", "Registra movimento previsto", "register-planned-button");
-      const registrationError = element("p", "form-error assistant-message");
-      registrationError.setAttribute("role", "alert");
-      copy.append(registrationError);
       register.addEventListener("click", async () => {
         if (register.disabled || !window.confirm("Registrare questo movimento? Sarà rimosso soltanto dalla lista dei previsti.")) return;
         register.disabled = true;
-        registrationError.textContent = "";
+        actionError.textContent = "";
         let registered;
         try {
           registered = await state.database.registerPlannedMovement({ plannedId: movement.id, movementId: createId() });
         } catch {
           register.disabled = false;
-          registrationError.textContent = "Non è stato possibile registrare il movimento previsto.";
+          actionError.textContent = "Non è stato possibile registrare il movimento previsto.";
           return;
         }
         state.editingPlannedMovementId = null;
         await state.refreshAfterSave(() => proposeBalanceForNewMovement(state, registered));
       });
-      const more = document.createElement("details"); more.className = "planned-more-actions"; const summary = document.createElement("summary"); summary.setAttribute("aria-label", "Altre azioni per il movimento previsto"); summary.textContent = "•••"; const menu = element("div", "planned-action-menu"); menu.append(edit); if (movement.recurringTemplateId) { const recurrence = button("Modifica ricorrenza", "Modifica ricorrenza", "planned-menu-button"); recurrence.addEventListener("click", () => { state.current = "settings"; state.recurringPlannedPanel = true; state.editingRecurringTemplateId = movement.recurringTemplateId; render(); }); menu.append(recurrence); } menu.append(remove); more.append(summary, menu);
-      actions.append(value);
-      if (!readOnly) actions.append(register);
-      actions.append(more);
+      actions.append(register);
     }
+    actions.append(more);
     row.append(copy, actions); list.append(row);
     if ((!isPlanned && state.editingMovementId === movement.id) || (isPlanned && state.editingPlannedMovementId === movement.id)) list.append(movementForm(state, render, movement, { planned: isPlanned }));
   }
