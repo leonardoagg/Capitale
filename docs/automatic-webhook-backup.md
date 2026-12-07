@@ -8,7 +8,7 @@ L’URL completo appare tramite **Mostra o modifica destinazione**. Ogni install
 
 ## Quando parte un backup
 
-Un salvataggio riuscito di posizioni, fotografie patrimoniali, movimenti, previsti, modelli ricorrenti o categorie porta l’archivio in attesa. Le operazioni composte condividono la stessa revisione. Rientrano l’aggiornamento massivo, la registrazione di un previsto e la creazione di una ricorrenza con la prima istanza. La generazione automatica conta quando crea nuove istanze. Le istanze storiche mantengono la provenienza anche se il modello viene eliminato.
+Un salvataggio riuscito di posizioni, fotografie patrimoniali, movimenti, previsti, modelli ricorrenti o categorie porta l’archivio in attesa. Le operazioni composte condividono la stessa revisione. Rientrano l’aggiornamento massivo, la registrazione di un previsto e la creazione di una ricorrenza con la prima istanza. La generazione automatica conta quando crea nuove istanze. Le istanze conservate mantengono la provenienza anche se il modello viene eliminato. Un consolidamento riuscito produce una revisione atomica. Il webhook riceve il backup completo nel formato 3 dopo il commit, secondo le conferme e i ritentativi già previsti.
 
 Le preferenze grafiche, il PIN, la navigazione, le operazioni annullate, i salvataggi equivalenti e i metadati tecnici lasciano invariata la revisione funzionale. Se più modifiche riportano i dati all’ultimo stato accettato, l’app aggiorna la revisione locale senza un ulteriore POST. **Esegui backup adesso** avvia il tentativo in attesa o una prima copia. Dopo un cambio di password si può usare il pulsante per inviare una copia con la nuova cifratura.
 

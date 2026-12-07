@@ -1,0 +1,217 @@
+{
+  "format": "capitale-backup",
+  "formatVersion": 3,
+  "createdAt": "2026-12-20T12:00:00.000Z",
+  "data": {
+    "positions": [
+      {
+        "id": "v2-cash",
+        "type": "cash",
+        "name": "Contanti sintetici",
+        "status": "active",
+        "currentValueCents": 3000
+      },
+      {
+        "id": "v2-deposit",
+        "type": "deposit",
+        "name": "Deposito sintetico",
+        "status": "active",
+        "depositType": "locked",
+        "currentValueCents": 50000,
+        "interestRate": "2,50%",
+        "maturityDate": "2027-06-30"
+      },
+      {
+        "id": "v2-bond",
+        "type": "bond",
+        "name": "Obbligazione sintetica",
+        "status": "archived",
+        "currentValueCents": 81000,
+        "investedCapitalCents": 80000,
+        "coupon": "3,00%",
+        "maturityDate": "2030-12-31",
+        "archivedAt": "2026-11-30T09:00:00.000Z"
+      }
+    ],
+    "snapshots": [
+      {
+        "id": "v2-snapshot",
+        "effectiveDate": "2026-11-30",
+        "createdAt": "2026-11-30T10:00:00.000Z"
+      },
+      {
+        "id": "v3-snapshot-2026-08-03",
+        "effectiveDate": "2026-08-03",
+        "createdAt": "2026-08-03T12:00:00.000Z"
+      },
+      {
+        "id": "v3-snapshot-2026-09-10",
+        "effectiveDate": "2026-09-10",
+        "createdAt": "2026-09-10T12:00:00.000Z"
+      },
+      {
+        "id": "v3-snapshot-2026-09-25",
+        "effectiveDate": "2026-09-25",
+        "createdAt": "2026-09-25T12:00:00.000Z"
+      }
+    ],
+    "snapshotItems": [
+      {
+        "id": "v2-item-cash",
+        "snapshotId": "v2-snapshot",
+        "positionId": "v2-cash",
+        "type": "cash",
+        "name": "Contanti sintetici",
+        "valueCents": 3000
+      },
+      {
+        "id": "v2-item-deposit",
+        "snapshotId": "v2-snapshot",
+        "positionId": "v2-deposit",
+        "type": "deposit",
+        "name": "Deposito sintetico",
+        "valueCents": 50000
+      },
+      {
+        "id": "v2-item-bond",
+        "snapshotId": "v2-snapshot",
+        "positionId": "v2-bond",
+        "type": "bond",
+        "name": "Obbligazione sintetica",
+        "valueCents": 81000,
+        "investedCapitalCents": 80000
+      },
+      {
+        "id": "v3-item-2026-08-03",
+        "snapshotId": "v3-snapshot-2026-08-03",
+        "positionId": "v2-bond",
+        "type": "bond",
+        "name": "Obbligazione sintetica",
+        "valueCents": 80100,
+        "investedCapitalCents": 80000,
+        "valuedOn": "2026-08-03"
+      },
+      {
+        "id": "v3-item-2026-09-10",
+        "snapshotId": "v3-snapshot-2026-09-10",
+        "positionId": "v2-bond",
+        "type": "bond",
+        "name": "Obbligazione sintetica",
+        "valueCents": 80500,
+        "investedCapitalCents": 80000,
+        "valuedOn": "2026-09-10"
+      },
+      {
+        "id": "v3-item-2026-09-25",
+        "snapshotId": "v3-snapshot-2026-09-25",
+        "positionId": "v2-bond",
+        "type": "bond",
+        "name": "Obbligazione sintetica",
+        "valueCents": 81123,
+        "investedCapitalCents": 80000,
+        "valuedOn": "2026-09-25"
+      }
+    ],
+    "movements": [
+      {
+        "id": "v2-expense",
+        "kind": "expense",
+        "expenseType": "fixed",
+        "amountCents": 12000,
+        "categoryId": "expense-fixed-bills",
+        "date": "2026-11-30",
+        "description": "Bolletta sintetica"
+      },
+      {
+        "id": "v3-income",
+        "kind": "income",
+        "amountCents": 123000,
+        "categoryId": "income-other",
+        "date": "2026-12-12"
+      }
+    ],
+    "plannedMovements": [
+      {
+        "id": "v2-planned",
+        "kind": "expense",
+        "expenseType": "fixed",
+        "amountCents": 90000,
+        "categoryId": "expense-fixed-rent",
+        "date": "2026-12-31",
+        "description": "Affitto sintetico",
+        "recurringTemplateId": "v2-template",
+        "recurrenceMonth": "2026-12",
+        "occurrenceKey": "v2-template:2026-12"
+      }
+    ],
+    "recurringPlannedMovements": [
+      {
+        "id": "v2-template",
+        "kind": "expense",
+        "expenseType": "fixed",
+        "amountCents": 90000,
+        "categoryId": "expense-fixed-rent",
+        "dayOfMonth": 31,
+        "startsOn": "2026-11-01",
+        "active": true,
+        "description": "Affitto sintetico",
+        "lastGeneratedMonth": "2026-12"
+      }
+    ],
+    "categories": [
+      {
+        "id": "expense-fixed-bills",
+        "kind": "expense",
+        "expenseType": "fixed",
+        "name": "Bollette",
+        "archived": false,
+        "builtIn": true
+      },
+      {
+        "id": "expense-fixed-rent",
+        "kind": "expense",
+        "expenseType": "fixed",
+        "name": "Affitto o mutuo",
+        "archived": false,
+        "builtIn": true
+      },
+      {
+        "id": "income-other",
+        "kind": "income",
+        "expenseType": null,
+        "name": "Altra entrata sintetica",
+        "archived": false
+      }
+    ],
+    "settings": [
+      {
+        "key": "backup.lastExportPreparedAt",
+        "value": "2026-11-30T10:00:00.000Z"
+      },
+      {
+        "key": "retention.plannedBefore",
+        "value": "2026-12"
+      }
+    ],
+    "monthlySummaries": [
+      {
+        "id": "2024-02",
+        "incomeCents": 0,
+        "expenseCents": 14000
+      },
+      {
+        "id": "2025-12",
+        "incomeCents": 32000,
+        "expenseCents": 32000
+      },
+      {
+        "id": "2026-08"
+      },
+      {
+        "id": "2026-09",
+        "incomeCents": 230000,
+        "expenseCents": 121000
+      }
+    ]
+  }
+}

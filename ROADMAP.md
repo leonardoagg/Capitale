@@ -1,6 +1,6 @@
 # Capitale — Roadmap di sviluppo V1.0
 
-**Stato corrente:** sviluppo in corso. L’inserimento assistito M4A è verificato in ambiente automatico e in browser. Restano le verifiche trasversali e il collaudo su iPhone prima di una release quotidiana.
+**Stato corrente:** sviluppo in corso. Consolidamento mensile M4C verificato in ambiente automatico, Chromium e WebKit. Restano le verifiche trasversali e il collaudo su iPhone prima di una release quotidiana.
 
 Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in ordine, con incrementi utilizzabili e testabili. Le milestone non sono una richiesta di creare funzionalità ulteriori. Aggiornare le checkbox con evidenza dei test effettivamente eseguiti; distinguere test automatizzati, browser desktop e verifiche su iPhone reale.
 
@@ -77,6 +77,16 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Persistenza della preferenza, compatibilità dei backup storici, rollback e revisioni webhook verificati con `npm test`: 113 superati, 0 falliti, il 2026-12-05.
 - [x] Verificare interfaccia e bundle. Chrome a 320, 390 e 1280 px e WebKit a 390 px. Chrome ha coperto anche importi oscurati, PIN, salvataggi offline, demo separata e aggiornamento v63 → v64 con dati esistenti.
 - [ ] Ripetere i due flussi in Safari e nella PWA standalone su iPhone reale, inclusi tastiera, safe area, blocco PIN e riapertura offline. La procedura è nella [nota di collaudo](docs/account-movement-assistant.md).
+
+## M4C — Consolidamento mensile
+
+- [x] Aggiungere lo schema IndexedDB 3 senza cancellare i dati durante la migrazione. Verificare la migrazione diretta da v1 e v2 e il passaggio dalla cache v64 alla v65 con la PWA aperta in due schede Chromium.
+- [x] Conservare i tre mesi attivi, creare i riepiloghi e ridurre le fotografie storiche in un’unica transazione. Verificare il blocco dei mesi chiusi, il rollback, la concorrenza, il cambio di mese e l’assenza di revisioni senza modifiche.
+- [x] Rimuovere i previsti scaduti e conservare i modelli ricorrenti. Verificare la generazione corrente, l’assenza di duplicati e il comportamento dopo un arretramento dell’orologio.
+- [x] Verificare copia preliminare, conferma effettiva, ripristino JSON e cifrato v1–v3 e uso del file originale come copia. Verificare il backup automatico e il ritentativo con endpoint simulato.
+- [x] Verificare i flussi in Chromium a 320, 390 e 1280 px e in WebKit a 390 px. Verificare la riapertura offline in Chromium e dalla cache con server irraggiungibile in WebKit.
+- [x] Rieseguire l’intera suite dopo l’allineamento del bundle statico. — `npm test`: 130 test superati, di cui 17 aggiunti al progetto. Il sottoinsieme del consolidamento passa anche con `TZ=America/Los_Angeles`.
+- [ ] Collaudare l’aggiornamento della PWA installata, il salvataggio in File o iCloud Drive, la modalità aereo e il ripristino su iPhone reale secondo [la procedura di collaudo](docs/monthly-data-consolidation.md).
 
 ## M5 — Home e Analisi
 
@@ -168,6 +178,7 @@ La revisione dei filtri del 2026-12-02 è verificata con `node --test` e Chrome 
 | M4 Movimenti | Completata in ambiente automatico | Inserimento, modifica, eliminazione, selettore mese, categorie personalizzate e test di confine completati. Restano i collaudi browser/iPhone trasversali di M7. |
 | M4P Movimenti previsti | Completata in ambiente automatico e browser desktop | Schema 2, flussi locali, ricorrenze non precompilate, backup/CSV, demo e 46 test automatici verificati il 2026-11-30. Restano il collaudo Safari/iPhone trasversale di M7. |
 | M4A Inserimento assistito | Verificata in ambiente automatico e in browser | Conferme indipendenti, snapshot atomico, preferenza, backup compatibili e bundle allineato. Collaudo su iPhone reale pendente. |
+| M4C Consolidamento mensile | Verificato in ambiente automatico e in browser | Schema 3, backup v3, prima copia confermata, controlli al cambio di mese e consultazione storica. Collaudo su iPhone reale pendente. |
 | M5 Home e Analisi | In corso | Sostituito il confronto tra entrate e uscite con il Bilancio mensile, dotato di filtro autonomo e riepiloghi. Restano il collaudo complessivo dei grafici e la verifica su iPhone reale. |
 | M6 Backup e sicurezza | In corso | Backup JSON/cifrato, restore validato, fixture storiche v1/v2, CI, CSV, promemoria, PIN, protezione dello storage e pulizia locale con doppia conferma implementati e testati. Restano da verificare esportazione/condivisione con esito osservabile e i collaudi browser/iPhone trasversali di M7. |
 | M7 Collaudo | Da iniziare | |

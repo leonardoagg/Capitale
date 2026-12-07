@@ -4,18 +4,22 @@ import "fake-indexeddb/auto";
 import { CapitaleDatabase } from "../js/db/database.js";
 import { STORE, defaultCategories } from "../js/db/schema.js";
 
+function openDatabase(options = {}) {
+  return CapitaleDatabase.open({ now: () => new Date(2026, 11, 5, 12), ...options });
+}
+
 test("crea schema, categorie iniziali e conserva dati dopo la riapertura", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   assert.equal((await database.getAll(STORE.categories)).length, defaultCategories().length);
   await database.put(STORE.settings, { key: "privacy.hiddenAmounts", value: true });
   database.close();
-  const reopened = await CapitaleDatabase.open();
+  const reopened = await openDatabase();
   assert.deepEqual(await reopened.get(STORE.settings, "privacy.hiddenAmounts"), { key: "privacy.hiddenAmounts", value: true });
   reopened.close();
 });
 
 test("CRUD di base conferma l'operazione solo dopo la transazione", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   await database.put(STORE.movements, { id: "movement-test", kind: "income", amountCents: 210000, categoryId: "income-salary", date: "2026-11-01" });
   assert.equal((await database.get(STORE.movements, "movement-test")).amountCents, 210000);
   await database.delete(STORE.movements, "movement-test");
@@ -24,7 +28,7 @@ test("CRUD di base conferma l'operazione solo dopo la transazione", async () => 
 });
 
 test("salva posizione, snapshot e righe storiche nella stessa transazione", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   await database.saveWealthSnapshot({
     positions: [{ id: "position-test", type: "etf", name: "ETF sintetico", status: "active", currentValueCents: 1300000, investedCapitalCents: 1200000 }],
     snapshot: { id: "snapshot-test", effectiveDate: "2026-11-27", createdAt: "2026-11-27T12:00:00.000Z" },
@@ -37,7 +41,7 @@ test("salva posizione, snapshot e righe storiche nella stessa transazione", asyn
 });
 
 test("sostituisce le righe della fotografia quando la stessa giornata viene aggiornata", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   await database.saveWealthSnapshot({ positions: [], snapshot: { id: "daily-snapshot", effectiveDate: "2026-11-27", createdAt: "2026-11-27T10:00:00.000Z" }, snapshotItems: [{ id: "old-item", snapshotId: "daily-snapshot", positionId: "p", type: "cash", name: "Vecchio", valueCents: 100 }] });
   await database.saveWealthSnapshot({ positions: [], replaceSnapshotId: "daily-snapshot", snapshot: { id: "daily-snapshot", effectiveDate: "2026-11-27", createdAt: "2026-11-27T10:00:00.000Z", updatedAt: "2026-11-27T11:00:00.000Z" }, snapshotItems: [{ id: "new-item", snapshotId: "daily-snapshot", positionId: "p", type: "cash", name: "Nuovo", valueCents: 200 }] });
   const items = await database.getAllByIndex(STORE.snapshotItems, "by-snapshot", "daily-snapshot");
@@ -46,7 +50,7 @@ test("sostituisce le righe della fotografia quando la stessa giornata viene aggi
 });
 
 test("conserva fotografie distinte della stessa data quando non viene richiesta una sostituzione", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   const first = { id: "same-day-first", effectiveDate: "2026-11-27", createdAt: "2026-11-27T08:00:00.000Z" };
   const second = { id: "same-day-second", effectiveDate: "2026-11-27", createdAt: "2026-11-27T18:00:00.000Z" };
   await database.saveWealthSnapshot({ positions: [], snapshot: first, snapshotItems: [{ id: "same-day-first-item", snapshotId: first.id, positionId: "same-day-position", type: "cash", name: "Mattina", valueCents: 100 }] });
@@ -56,7 +60,7 @@ test("conserva fotografie distinte della stessa data quando non viene richiesta 
 });
 
 test("una vendita parziale manuale aggiorna patrimonio e fotografia senza creare movimenti", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   const position = { id: "partial-sale", type: "etf", name: "ETF sintetico", status: "active", currentValueCents: 100000, investedCapitalCents: 80000 };
   await database.saveWealthSnapshot({ positions: [position], snapshot: { id: "partial-sale-before", effectiveDate: "2026-11-26", createdAt: "2026-11-26T10:00:00.000Z" }, snapshotItems: [{ id: "partial-sale-before-item", snapshotId: "partial-sale-before", positionId: position.id, type: position.type, name: position.name, valueCents: 100000, investedCapitalCents: 80000 }] });
   const afterSale = { ...position, currentValueCents: 60000, investedCapitalCents: 48000 };
@@ -67,7 +71,7 @@ test("una vendita parziale manuale aggiorna patrimonio e fotografia senza creare
 });
 
 test("un errore nella fotografia annulla tutte le scritture patrimoniali", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   await assert.rejects(database.saveWealthSnapshot({
     positions: [{ id: "rollback-position", type: "cash", name: "Non persistente", status: "active", currentValueCents: 100 }],
     snapshot: { id: "rollback-snapshot", effectiveDate: "2026-11-27", createdAt: "2026-11-27T10:00:00.000Z" },
@@ -79,7 +83,7 @@ test("un errore nella fotografia annulla tutte le scritture patrimoniali", async
 });
 
 test("aggiornamento massivo salva tutti i valori in una sola fotografia giornaliera", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   const first = { id: "bulk-first", type: "checking", name: "Conto", status: "active", currentValueCents: 1000 };
   const second = { id: "bulk-second", type: "etf", name: "ETF", status: "active", currentValueCents: 2000, investedCapitalCents: 1500 };
   await database.saveWealthSnapshot({ positions: [first, second], snapshot: { id: "bulk-snapshot", effectiveDate: "2026-11-27", createdAt: "2026-11-27T10:00:00.000Z" }, snapshotItems: [{ id: "bulk-old", snapshotId: "bulk-snapshot", positionId: first.id, type: first.type, name: first.name, valueCents: 1000 }] });
@@ -91,7 +95,7 @@ test("aggiornamento massivo salva tutti i valori in una sola fotografia giornali
 });
 
 test("cancella posizione e aggiorna atomicamente la fotografia del giorno", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   await database.put(STORE.positions, { id: "delete-position", type: "cash", name: "Da cancellare", status: "active", currentValueCents: 100 });
   await database.saveWealthSnapshot({ positions: [], snapshot: { id: "delete-snapshot", effectiveDate: "2026-11-27", createdAt: "2026-11-27T10:00:00.000Z" }, snapshotItems: [{ id: "delete-item", snapshotId: "delete-snapshot", positionId: "delete-position", type: "cash", name: "Da cancellare", valueCents: 100 }] });
   await database.deleteWealthPosition({ positionId: "delete-position", replaceSnapshotId: "delete-snapshot", snapshot: { id: "delete-snapshot", effectiveDate: "2026-11-27", createdAt: "2026-11-27T10:00:00.000Z" }, snapshotItems: [] });
@@ -101,7 +105,7 @@ test("cancella posizione e aggiorna atomicamente la fotografia del giorno", asyn
 });
 
 test("archivia una posizione mantenendo lo storico e togliendola dalla fotografia corrente", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   const active = { id: "active-position", type: "cash", name: "Attiva", status: "active", currentValueCents: 100 };
   const archived = { id: "archived-position", type: "deposit", name: "Archiviata", status: "archived", currentValueCents: 200, archivedAt: "2026-11-27T12:00:00.000Z" };
   await database.saveWealthSnapshot({ positions: [active], snapshot: { id: "history-snapshot", effectiveDate: "2026-11-26", createdAt: "2026-11-26T12:00:00.000Z" }, snapshotItems: [{ id: "history-item", snapshotId: "history-snapshot", positionId: archived.id, type: archived.type, name: archived.name, valueCents: 200 }] });
@@ -113,7 +117,7 @@ test("archivia una posizione mantenendo lo storico e togliendola dalla fotografi
 });
 
 test("corregge una fotografia e i valori correnti nella stessa transazione", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   const position = { id: "correct-position", type: "etf", name: "ETF corretto", status: "active", currentValueCents: 1000, investedCapitalCents: 800, valuedOn: "2026-11-27" };
   const snapshot = { id: "correct-snapshot", effectiveDate: "2026-11-27", createdAt: "2026-11-27T10:00:00.000Z" };
   await database.saveWealthSnapshot({ positions: [position], snapshot, snapshotItems: [{ id: "correct-old-item", snapshotId: snapshot.id, positionId: position.id, type: "etf", name: position.name, valueCents: 1000, investedCapitalCents: 800 }] });
@@ -129,7 +133,7 @@ test("corregge una fotografia e i valori correnti nella stessa transazione", asy
 });
 
 test("elimina una fotografia e soltanto le sue righe storiche", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   await database.put(STORE.positions, { id: "retain-position", type: "cash", name: "Resta attuale", status: "active", currentValueCents: 500 });
   await database.saveWealthSnapshot({ positions: [], snapshot: { id: "remove-snapshot", effectiveDate: "2026-11-26", createdAt: "2026-11-26T10:00:00.000Z" }, snapshotItems: [{ id: "remove-item", snapshotId: "remove-snapshot", positionId: "retain-position", type: "cash", name: "Storico", valueCents: 400 }] });
   await database.deleteWealthSnapshot("remove-snapshot");
@@ -140,7 +144,7 @@ test("elimina una fotografia e soltanto le sue righe storiche", async () => {
 });
 
 test("cancella tutti i dati e ripristina soltanto le categorie predefinite", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   await database.put(STORE.movements, { id: "erase-movement", kind: "income", amountCents: 1, categoryId: "income-other", date: "2026-11-27" });
   await database.put(STORE.security, { key: "pin", value: "test" });
   await database.clearAllData();
@@ -151,7 +155,7 @@ test("cancella tutti i dati e ripristina soltanto le categorie predefinite", asy
 });
 
 test("archivia una categoria senza eliminare i movimenti che la riferiscono", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase();
   const category = { id: "custom-category", kind: "expense", expenseType: "variable", name: "Test", archived: false, builtIn: false };
   await database.put(STORE.categories, category);
   await database.put(STORE.movements, { id: "category-movement", kind: "expense", expenseType: "variable", categoryId: category.id, amountCents: 100, date: "2026-11-27" });
@@ -162,7 +166,7 @@ test("archivia una categoria senza eliminare i movimenti che la riferiscono", as
 });
 
 test("modifica ed elimina un movimento senza alterare le posizioni patrimoniali", async () => {
-  const database = await CapitaleDatabase.open();
+  const database = await openDatabase({ now: () => new Date(2027, 0, 5, 12) });
   const position = { id: "independent-position", type: "checking", name: "Conto indipendente", status: "active", currentValueCents: 50000 };
   await database.put(STORE.positions, position);
   const movement = { id: "independent-movement", kind: "expense", expenseType: "variable", amountCents: 1000, categoryId: "expense-variable-other", date: "2026-12-31" };
@@ -192,7 +196,7 @@ test("migra senza cancellare i dati esistenti e crea gli archivi dei previsti", 
   const tx = oldDb.transaction(STORE.movements, "readwrite"); tx.objectStore(STORE.movements).put({ id: "kept", kind: "income", amountCents: 1, categoryId: "income-other", date: "2026-01-01" });
   await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
   oldDb.close();
-  const migrated = await CapitaleDatabase.open({ databaseName: name });
+  const migrated = await openDatabase({ databaseName: name });
   assert.equal((await migrated.get(STORE.movements, "kept")).amountCents, 1);
   assert.deepEqual(await migrated.getAll(STORE.plannedMovements), []);
   assert.deepEqual(await migrated.getAll(STORE.recurringPlannedMovements), []);
@@ -200,7 +204,7 @@ test("migra senza cancellare i dati esistenti e crea gli archivi dei previsti", 
 });
 
 test("genera una sola istanza prevista corrente e la registra atomicamente", async () => {
-  const database = await CapitaleDatabase.open({ databaseName: "capitale-planned-atomic-test" });
+  const database = await openDatabase({ databaseName: "capitale-planned-atomic-test", now: () => new Date(2026, 1, 28, 12) });
   await database.clearAllData();
   const template = { id: "monthly-rent", kind: "expense", amountCents: 90000, categoryId: "expense-fixed-rent", expenseType: "fixed", dayOfMonth: 31, startsOn: "2026-02-10", active: true, createdAt: "2026-02-10T10:00:00.000Z" };
   await database.put(STORE.recurringPlannedMovements, template);
@@ -212,6 +216,6 @@ test("genera una sola istanza prevista corrente e la registra atomicamente", asy
   await database.registerPlannedMovement({ plannedId: first[0].id, movementId: "registered-rent", now: "2026-02-28T09:00:00.000Z" });
   assert.equal(await database.get(STORE.plannedMovements, first[0].id), undefined);
   assert.deepEqual(await database.get(STORE.movements, "registered-rent"), { id: "registered-rent", kind: "expense", amountCents: 90000, categoryId: "expense-fixed-rent", date: "2026-02-28", description: undefined, createdAt: "2026-02-28T09:00:00.000Z", updatedAt: "2026-02-28T09:00:00.000Z", expenseType: "fixed" });
-  assert.deepEqual(await database.get(STORE.recurringPlannedMovements, template.id), template);
+  assert.deepEqual(await database.get(STORE.recurringPlannedMovements, template.id), { ...template, lastGeneratedMonth: "2026-02" });
   database.close();
 });

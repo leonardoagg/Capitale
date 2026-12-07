@@ -2,14 +2,15 @@ import { icon, svgNode, timelineAxis, wealthPlotPoints } from "./graphics.js";
 import { button, element, modal } from "./components.js";
 import { assistantDialog, assistantPreference, proposeBalanceForNewMovement, proposeMovementForBalanceEdit } from "./account-movement-assistant.js";
 import { webhookPanel } from "./webhook-panel.js";
-import { STORE } from "../db/schema.js";
-import { defaultCivilDateForMonth, formatCivilDate, todayCivilDate } from "../domain/date.js";
+import { PLANNED_BEFORE_KEY, STORE } from "../db/schema.js";
+import { defaultCivilDateForMonth, formatCivilDate, lastCivilDateOfMonth, shiftMonth, todayCivilDate } from "../domain/date.js";
+import { isActiveMonth, monthlyWindow, nextMonthStart } from "../domain/monthly-consolidation.js";
 import { formatEuro, formatEuroInput, parseEuroToCents } from "../domain/money.js";
 import { assertMovement, assertPlannedMovement, assertPosition, assertRecurringPlannedMovement } from "../domain/validation.js";
 import { matchesMovementCategory } from "../domain/account-movement-assistant.js";
-import { calculateInvestmentAnalysis, calculateWealthAllocation, calculateWealthHistory, calculateWealthSummary, calculateWealthVariation, filterWealthHistory, latestSnapshotForDate, snapshotItemsFor, WEALTH_TYPE_LABELS } from "../domain/wealth.js";
+import { calculateInvestmentAnalysis, calculateWealthAllocation, calculateWealthHistory, calculateWealthSummary, calculateWealthVariation, compareSnapshots, filterWealthHistory, latestSnapshotForDate, snapshotItemsFor, WEALTH_TYPE_LABELS } from "../domain/wealth.js";
 import { calculateMonthlyBalancePeriod, calculateMonthlyHistory, calculateMonthlyProjection, calculateMonthlySummary, calculatePlannedMonthlySummary, monthlyBalanceYears } from "../domain/movements.js";
-import { createBackup, restoreBackup, validateBackup } from "../backup/backup.js";
+import { createBackup, createConsolidationBackup, restoreBackup, restoreNeedsSafetyCopy, validateBackup } from "../backup/backup.js";
 import { decryptBackup, encryptBackup } from "../backup/crypto.js";
 import { movementsCsv, plannedMovementsCsv, positionsCsv } from "../backup/csv.js";
 import { createPinRecord, verifyPin } from "../security/pin.js";
@@ -17,11 +18,17 @@ import { getStorageProtectionStatus, requestStorageProtection, STORAGE_PROTECTIO
 
 const WEALTH_RANGE_OPTIONS = [["1m", "Ultimo mese"], ["3m", "Ultimi 3 mesi"], ["6m", "Ultimi 6 mesi"], ["1y", "Ultimo anno"], ["all", "Tutto lo storico"]];
 const NAV_ITEMS = [["home", "Home"], ["wealth", "Patrimonio"], ["movements", "Movimenti"], ["analysis", "Analisi"]];
+const RETENTION_NOTICE = "Il dettaglio dei movimenti resterà disponibile per il mese corrente e i due precedenti. Per i mesi più vecchi resteranno i totali mensili e la prima e l’ultima fotografia patrimoniale disponibile. I movimenti previsti scaduti saranno eliminati. Il dettaglio rimosso sarà recuperabile solo da una copia precedente al consolidamento.";
 
-export function renderShell(root, { database, demo = false, webhookBackup }) {
+export function renderShell(root, { database, demo = false, webhookBackup, channel, now = () => new Date() }) {
   if (!database) return renderFatalError(root, new Error("Non è possibile inizializzare l’archivio locale su questo dispositivo."));
   const state = { demo, current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], plannedMovements: [], recurringPlannedMovements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingPlannedMovementId: null, editingRecurringTemplateId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, addingPlannedMovement: false, movementsTab: "registered", analysisSection: "wealth", balancePeriod: "last1", balanceYear: null, investmentRange: "all", bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, recurringPlannedPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", storageProtection: null, database, webhookBackup };
   state.assistant = null;
+  state.now = now;
+  state.monthWindow = monthlyWindow(now());
+  state.selectedMonth = state.monthWindow.currentMonth;
+  state.monthlySummaries = new Map();
+  state.maintenance = {};
   const render = () => {
     state.unsubscribeWebhookPanel?.();
     state.unsubscribeWebhookPanel = null;
@@ -40,7 +47,8 @@ export function renderShell(root, { database, demo = false, webhookBackup }) {
     }
   };
   state.refreshPositions = async (afterLoad) => {
-    [state.positions, state.snapshots, state.snapshotItems, state.movements, state.plannedMovements, state.recurringPlannedMovements, state.categories, state.settings] = await Promise.all([database.getAll(STORE.positions), database.getAll(STORE.snapshots), database.getAll(STORE.snapshotItems), database.getAll(STORE.movements), database.getAll(STORE.plannedMovements), database.getAll(STORE.recurringPlannedMovements), database.getAll(STORE.categories), database.getAll(STORE.settings)]);
+    const data = await database.exportData();
+    Object.assign(state, data, { monthlySummaries: new Map(data.monthlySummaries.map((summary) => [summary.id, summary])) });
     afterLoad?.();
     render();
   };
@@ -48,12 +56,68 @@ export function renderShell(root, { database, demo = false, webhookBackup }) {
     try { await state.refreshPositions(afterLoad); }
     catch { renderFatalError(root, new Error("Il salvataggio è riuscito. Riapri Capitale per ricaricare i dati.")); }
   };
-  state.initialize = async () => { state.storageProtection = await getStorageProtectionStatus(); await database.materializeRecurringPlannedMovements({ month: state.selectedMonth, createId }); state.pinRecord = await database.get(STORE.security, "pin"); state.locked = Boolean(state.pinRecord); state.ready = true; await state.refreshPositions(); };
+  let maintenanceJob;
+  let monthTimer;
+  const scheduleMonthCheck = () => {
+    window.clearTimeout(monthTimer);
+    if (document.hidden) return;
+    const currentTime = now();
+    const delay = Math.min(nextMonthStart(currentTime) - currentTime + 50, 2_147_483_647);
+    monthTimer = window.setTimeout(wakeMonthlyMaintenance, delay);
+  };
+  state.maintainMonths = async ({ safetyCopy, reload = false } = {}) => {
+    const currentTime = now();
+    const previousWindow = state.monthWindow;
+    const previousPending = state.maintenance.pending;
+    const previousError = state.maintenanceError;
+    state.monthWindow = monthlyWindow(currentTime);
+    if (state.selectedMonth === previousWindow.currentMonth) state.selectedMonth = state.monthWindow.currentMonth;
+    let created = [];
+    try {
+      state.maintenance = await database.consolidateMonthlyData({ safetyCopy });
+      if (!safetyCopy) {
+        created = await database.materializeRecurringPlannedMovements({ month: state.monthWindow.currentMonth, now: currentTime.toISOString(), createId });
+      }
+      state.maintenanceError = null;
+    } catch (error) {
+      if (safetyCopy) throw error;
+      state.maintenanceError = "Verifica dell’archivio mensile non riuscita. Riprova riaprendo Capitale.";
+    }
+    if (state.ready && (reload || state.maintenance.changed || created.length || previousPending !== state.maintenance.pending ||
+        previousWindow.currentMonth !== state.monthWindow.currentMonth || previousError !== state.maintenanceError)) {
+      await state.refreshPositions();
+    }
+  };
+  function wakeMonthlyMaintenance() {
+    if (!state.ready || document.hidden) return;
+    maintenanceJob ??= state.maintainMonths().catch(() => {
+      state.maintenanceError = "Archivio mensile non aggiornato. Riprova riaprendo Capitale.";
+      render();
+    }).finally(() => { maintenanceJob = undefined; scheduleMonthCheck(); });
+  }
+  state.initialize = async () => {
+    state.storageProtection = await getStorageProtectionStatus();
+    state.pinRecord = await database.get(STORE.security, "pin");
+    state.locked = Boolean(state.pinRecord);
+    await state.maintainMonths();
+    state.ready = true;
+    await state.refreshPositions();
+    scheduleMonthCheck();
+  };
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden || !state.pinRecord) return;
+    if (!document.hidden) return wakeMonthlyMaintenance();
+    window.clearTimeout(monthTimer);
+    if (!state.pinRecord) return;
     state.locked = true;
     state.assistant = null;
     render();
+  });
+  window.addEventListener("pageshow", wakeMonthlyMaintenance);
+  window.addEventListener("focus", wakeMonthlyMaintenance);
+  window.addEventListener("pagehide", () => window.clearTimeout(monthTimer));
+  channel?.addEventListener("message", ({ data }) => {
+    if (!state.ready || !["consolidation", "restore"].includes(data)) return;
+    void state.maintainMonths({ reload: true }).catch(() => wakeMonthlyMaintenance());
   });
   render();
   return state.initialize().then(() => true, (error) => {
@@ -114,13 +178,15 @@ function createContent(state, render) {
   const main = element("main", `screen screen-${state.current}`);
   const views = { home: () => homeView(state, render), wealth: () => wealthView(state, render), movements: () => movementsView(state, render), analysis: () => analysisView(state, render), settings: () => settingsView(state, render) };
   main.append(views[state.current]());
+  if (state.maintenanceError) main.append(element("p", "form-error", state.maintenanceError));
   return main;
 }
 
 function homeView(state, render) {
   const fragment = document.createDocumentFragment();
-  const currentMonth = todayCivilDate().slice(0, 7);
-  const monthly = calculateMonthlySummary(state.movements, currentMonth);
+  const { currentMonth } = state.monthWindow;
+  const consolidated = state.monthlySummaries.get(currentMonth);
+  const monthly = calculateMonthlySummary(state.movements, currentMonth, consolidated);
   const planned = calculatePlannedMonthlySummary(state.plannedMovements, currentMonth);
   const summary = calculateWealthSummary(state.positions);
   const allHistory = calculateWealthHistory(state.snapshots, state.snapshotItems);
@@ -141,7 +207,8 @@ function homeView(state, render) {
     state.addingMovement = true;
     render();
   });
-  intro.append(heading, newMovement);
+  intro.append(heading);
+  if (!consolidated) intro.append(newMovement);
 
   const wealth = element("section", "wealth-overview");
   const balance = element("div", "wealth-balance");
@@ -173,9 +240,11 @@ function homeView(state, render) {
   fragment.append(intro, wealth, homeComposition(state, active, summary, latest), homeMonth(state, monthly, currentMonth));
 
   const backup = state.settings.find((item) => item.key === "backup.lastExportPreparedAt")?.value;
-  if (!backup || Date.now() - Date.parse(backup) >= 30 * 24 * 60 * 60 * 1000) {
+  if (state.maintenance.pending || !backup || Date.now() - Date.parse(backup) >= 30 * 24 * 60 * 60 * 1000) {
     const notice = button("", "Apri backup e ripristino", "backup-reminder");
-    notice.append(icon("safe"), element("span", "", backup ? "Ultimo backup esportato almeno 30 giorni fa." : "Nessun backup esportato"), icon("arrow"));
+    const copy = state.maintenance.pending ? "Consolidamento mensile in attesa di una copia di sicurezza." :
+      backup ? "Ultimo backup esportato almeno 30 giorni fa." : "Nessun backup esportato";
+    notice.append(icon("safe"), element("span", "", copy), icon("arrow"));
     notice.addEventListener("click", () => { state.current = "settings"; state.backupPanel = true; render(); });
     fragment.append(notice);
   }
@@ -222,12 +291,16 @@ function homeMonth(state, monthly, month) {
   const rows = element("div", "monthly-rows");
   for (const [label, glyph, cents] of [["Entrate", "income", monthly.incomeCents], ["Uscite", "expense", monthly.expenseCents], ["Bilancio registrato", "balance", monthly.balanceCents]]) {
     const row = element("div", `cash-row cash-${glyph}`);
-    const value = glyph === "expense" ? -cents : cents;
-    row.append(icon(glyph), element("span", "", label), element("strong", "", hidden(state, `${value > 0 ? "+" : ""}${formatEuro(value || 0)}`)));
+    const value = glyph === "expense" && cents ? -cents : cents;
+    row.append(icon(glyph), element("span", "", label), element("strong", "", hidden(state, `${value > 0 ? "+" : ""}${formatEuro(value)}`)));
     rows.append(row);
   }
   card.append(rows);
-  if (monthly.expenseCents) {
+  if (!monthly.byExpenseType) {
+    card.append(element("p", "dashboard-foot", monthly.incomeCents === null ?
+      "Mese consolidato · Sono disponibili solo fotografie patrimoniali." :
+      "Mese consolidato · Dettaglio delle operazioni non disponibile."));
+  } else if (monthly.expenseCents) {
     const breakdown = element("p", "dashboard-foot breakdown");
     for (const [key, label] of [["fixed", "Fisse"], ["variable", "Variabili"], ["extraordinary", "Straordinarie"]]) {
       breakdown.append(element("span", "", `${label} · ${hidden(state, formatEuro(monthly.byExpenseType[key]))}`));
@@ -320,8 +393,10 @@ function wealthHistoryPanel(state, render) {
   if (!snapshots.length) { panel.append(element("p", "empty-copy", "Nessuna fotografia patrimoniale registrata.")); return panel; }
   if (state.editingSnapshotId) {
     const snapshot = state.snapshots.find((item) => item.id === state.editingSnapshotId);
-    if (snapshot) panel.append(snapshotCorrectionForm(state, render, snapshot));
-    return panel;
+    if (snapshot && canEditMonth(state, snapshot.effectiveDate.slice(0, 7))) {
+      panel.append(snapshotCorrectionForm(state, render, snapshot));
+      return panel;
+    }
   }
   panel.append(element("p", "empty-copy", "Le correzioni cambiano solo la fotografia selezionata. Eliminare una fotografia non modifica le posizioni attuali."));
   const list = element("section", "position-list");
@@ -329,6 +404,12 @@ function wealthHistoryPanel(state, render) {
     const items = state.snapshotItems.filter((item) => item.snapshotId === snapshot.id);
     const row = element("article", "position-row"); const copy = element("div"); const actions = element("div", "position-actions");
     copy.append(element("strong", "position-name", formatCivilDate(snapshot.effectiveDate)), element("p", "metric-detail", `${items.length} posizioni · ${hidden(state, formatEuro(items.reduce((sum, item) => sum + item.valueCents, 0)))}`));
+    if (!canEditMonth(state, snapshot.effectiveDate.slice(0, 7))) {
+      copy.append(element("p", "metric-detail", "Fotografia di sola lettura"));
+      row.append(copy);
+      list.append(row);
+      continue;
+    }
     const edit = button("Correggi", `Correggi fotografia del ${formatCivilDate(snapshot.effectiveDate)}`, "text-button");
     edit.addEventListener("click", () => { state.editingSnapshotId = snapshot.id; render(); });
     const remove = button("Elimina", `Elimina fotografia del ${formatCivilDate(snapshot.effectiveDate)}`, "text-button danger-button");
@@ -481,7 +562,14 @@ function bulkWealthForm(state, render) {
   return form;
 }
 function movementsView(state, render) {
-  const month = state.selectedMonth; const registeredSummary = calculateMonthlySummary(state.movements, month); const plannedSummary = calculatePlannedMonthlySummary(state.plannedMovements, month); const projection = calculateMonthlyProjection(state.movements, state.plannedMovements, month); const isPlanned = state.movementsTab === "planned"; const summary = isPlanned ? plannedSummary : registeredSummary;
+  const month = state.selectedMonth;
+  const consolidated = state.monthlySummaries.get(month);
+  const readOnly = !canEditMonth(state, month);
+  const canPlan = !consolidated && month >= firstPlannedMonth(state);
+  const hasFutureDetail = month > state.monthWindow.currentMonth && state.movements.some(({ date }) => date.startsWith(month));
+  const isPlanned = canPlan && (state.movementsTab === "planned" || (month > state.monthWindow.currentMonth && !hasFutureDetail));
+  const summary = isPlanned ? calculatePlannedMonthlySummary(state.plannedMovements, month) :
+    calculateMonthlySummary(state.movements, month, consolidated);
   const fragment = document.createDocumentFragment();
   const heading = element("header", "section-heading");
   heading.append(element("h1", "page-title", "Movimenti"), monthSelector(state, render));
@@ -496,14 +584,30 @@ function movementsView(state, render) {
     sides.append(item);
   }
   totals.append(balance, sides);
-  fragment.append(heading, movementTabs(state, render), totals);
-  const projectedBalance = element("section", "projected-balance-card");
-  const projectedValue = `${projection.projectedBalanceCents > 0 ? "+" : projection.projectedBalanceCents < 0 ? "−" : ""}${hidden(state, formatEuro(Math.abs(projection.projectedBalanceCents)))}`;
-  projectedBalance.append(element("p", "card-label", "Bilancio previsto del mese"), element("strong", `projected-balance-value ${projection.projectedBalanceCents > 0 ? "positive" : projection.projectedBalanceCents < 0 ? "negative" : "neutral"}`, projectedValue), element("p", "projected-balance-detail", "Bilancio registrato + netto previsto"));
+  fragment.append(heading);
+  if (canPlan && (!readOnly || hasFutureDetail)) {
+    fragment.append(movementTabs(state, render, isPlanned));
+  }
+  fragment.append(totals);
+  if (readOnly && !isPlanned) {
+    let message = "Nessun movimento registrato. Il mese è di sola lettura.";
+    if (consolidated) message = consolidated.incomeCents === undefined
+      ? "Mese consolidato · Sono disponibili solo fotografie patrimoniali."
+      : "Mese consolidato · Dettaglio delle operazioni non disponibile.";
+    else if (summary.movements.length) message = "Mese di sola lettura · Sono visibili i totali registrati.";
+    fragment.append(element("p", "feature-note", message));
+    return fragment;
+  }
+  if (canPlan) {
+    const projection = calculateMonthlyProjection(state.movements, state.plannedMovements, month);
+    const projectedBalance = element("section", "projected-balance-card");
+    const projectedValue = `${projection.projectedBalanceCents > 0 ? "+" : projection.projectedBalanceCents < 0 ? "−" : ""}${hidden(state, formatEuro(Math.abs(projection.projectedBalanceCents)))}`;
+    projectedBalance.append(element("p", "card-label", "Bilancio previsto del mese"), element("strong", `projected-balance-value ${projection.projectedBalanceCents > 0 ? "positive" : projection.projectedBalanceCents < 0 ? "negative" : "neutral"}`, projectedValue), element("p", "projected-balance-detail", "Bilancio registrato + netto previsto"));
+    fragment.append(projectedBalance);
+  }
   const add = button(isPlanned ? "Nuovo previsto" : "Nuovo movimento", isPlanned ? "Nuovo movimento previsto" : "Nuovo movimento", "primary-button"); add.addEventListener("click", () => { if (isPlanned) state.addingPlannedMovement = true; else state.addingMovement = true; render(); });
   add.className = "primary-button quick-add";
   add.prepend(icon("plus"));
-  fragment.append(projectedBalance);
   const list = element("section", "movement-ledger");
   const listHeading = element("div", "ledger-heading");
   listHeading.append(element("h2", "dashboard-title", isPlanned ? "Previsti questo mese" : "Registrati questo mese"), add);
@@ -545,7 +649,9 @@ function movementsView(state, render) {
         await state.refreshAfterSave(() => proposeBalanceForNewMovement(state, registered));
       });
       const more = document.createElement("details"); more.className = "planned-more-actions"; const summary = document.createElement("summary"); summary.setAttribute("aria-label", "Altre azioni per il movimento previsto"); summary.textContent = "•••"; const menu = element("div", "planned-action-menu"); menu.append(edit); if (movement.recurringTemplateId) { const recurrence = button("Modifica ricorrenza", "Modifica ricorrenza", "planned-menu-button"); recurrence.addEventListener("click", () => { state.current = "settings"; state.recurringPlannedPanel = true; state.editingRecurringTemplateId = movement.recurringTemplateId; render(); }); menu.append(recurrence); } menu.append(remove); more.append(summary, menu);
-      actions.append(value, register, more);
+      actions.append(value);
+      if (!readOnly) actions.append(register);
+      actions.append(more);
     }
     row.append(copy, actions); list.append(row);
     if ((!isPlanned && state.editingMovementId === movement.id) || (isPlanned && state.editingPlannedMovementId === movement.id)) list.append(movementForm(state, render, movement, { planned: isPlanned }));
@@ -565,15 +671,42 @@ export function plannedWealthVariation(netCents) {
   return { absoluteCents: Math.abs(netCents), sign: netCents > 0 ? "+" : netCents < 0 ? "−" : "", tone: netCents > 0 ? "positive" : netCents < 0 ? "negative" : "neutral" };
 }
 
-function movementTabs(state, render) {
+function canEditMonth(state, month) {
+  return isActiveMonth(month, state.monthWindow) && !state.monthlySummaries.has(month);
+}
+
+function firstPlannedMonth(state) {
+  const cutoff = state.settings.find(({ key }) => key === PLANNED_BEFORE_KEY)?.value ?? "";
+  const { currentMonth } = state.monthWindow;
+  return cutoff > currentMonth ? cutoff : currentMonth;
+}
+
+function movementTabs(state, render, isPlanned) {
   const tabs = element("div", "movement-tabs"); tabs.setAttribute("role", "tablist");
-  for (const [id, label] of [["registered", "Registrati"], ["planned", "Previsti"]]) { const tab = button(label, `Mostra movimenti ${label.toLowerCase()}`, `movement-tab${state.movementsTab === id ? " is-active" : ""}`); tab.setAttribute("role", "tab"); tab.setAttribute("aria-selected", String(state.movementsTab === id)); tab.addEventListener("click", () => { state.movementsTab = id; render(); }); tabs.append(tab); }
+  for (const [id, label] of [["registered", "Registrati"], ["planned", "Previsti"]]) { const selected = (id === "planned") === isPlanned; const tab = button(label, `Mostra movimenti ${label.toLowerCase()}`, `movement-tab${selected ? " is-active" : ""}`); tab.setAttribute("role", "tab"); tab.setAttribute("aria-selected", String(selected)); tab.addEventListener("click", () => { state.movementsTab = id; render(); }); tabs.append(tab); }
   return tabs;
 }
 
-function monthSelector(state, render) {
-  const selector = element("div", "month-selector"); const previous = button("‹", "Mese precedente", "icon-button"); const next = button("›", "Mese successivo", "icon-button"); const label = element("strong", "month-label", formatMonth(state.selectedMonth));
-  previous.addEventListener("click", () => { state.selectedMonth = shiftMonth(state.selectedMonth, -1); render(); }); next.addEventListener("click", () => { state.selectedMonth = shiftMonth(state.selectedMonth, 1); render(); }); selector.append(previous, label, next); return selector;
+function monthSelector(state, render, { analysis = false } = {}) {
+  const month = analysis ? state.analysisMonth : state.selectedMonth;
+  const selector = element("div", "month-selector"); const previous = button("‹", "Mese precedente", "icon-button"); const next = button("›", "Mese successivo", "icon-button"); const label = element("strong", "month-label", formatMonth(month));
+  if (analysis) {
+    previous.disabled = month <= state.monthWindow.firstActiveMonth;
+    next.disabled = month >= state.monthWindow.currentMonth;
+  }
+  const select = (offset) => {
+    if (analysis) state.analysisMonth = shiftMonth(month, offset);
+    else {
+      state.selectedMonth = shiftMonth(month, offset);
+      state.addingMovement = false;
+      state.addingPlannedMovement = false;
+    }
+    render();
+  };
+  previous.addEventListener("click", () => select(-1));
+  next.addEventListener("click", () => select(1));
+  selector.append(previous, label, next);
+  return selector;
 }
 
 function movementForm(state, render, editing = null, { planned = false, assistant, dismiss } = {}) {
@@ -585,7 +718,10 @@ function movementForm(state, render, editing = null, { planned = false, assistan
   const amount = inputField("Importo (€)", "amount", "text", "0,00");
   amount.input.inputMode = "decimal";
   const date = inputField("Data", "date", "date", "");
-  date.input.value = assistant ? todayCivilDate() : defaultCivilDateForMonth(state.selectedMonth);
+  const { currentMonth, firstActiveMonth } = state.monthWindow;
+  date.input.min = `${planned ? firstPlannedMonth(state) : firstActiveMonth}-01`;
+  if (!planned) date.input.max = lastCivilDateOfMonth(currentMonth);
+  date.input.value = assistant ? todayCivilDate(state.now()) : defaultCivilDateForMonth(state.selectedMonth, state.now());
   const description = inputField("Descrizione (facoltativa)", "description", "text", "");
   description.input.required = false;
   const error = element("p", "form-error");
@@ -676,6 +812,9 @@ function movementForm(state, render, editing = null, { planned = false, assistan
     }
     if (movement.kind === "expense") movement.expenseType = expenseType.input.value;
     try {
+      if (planned ? movement.date.slice(0, 7) < firstPlannedMonth(state) : !canEditMonth(state, movement.date.slice(0, 7))) {
+        throw new Error("Seleziona una data disponibile per la registrazione.");
+      }
       if (assistant) {
         await state.database.addAssistedMovement(movement);
       } else {
@@ -723,8 +862,9 @@ function analysisView(state, render) {
   }
   section.append(controls);
   if (state.analysisSection === "movements") {
+    if (!isActiveMonth(state.analysisMonth, state.monthWindow)) state.analysisMonth = state.monthWindow.currentMonth;
     const expenses = expenseBreakdownAnalysisCard(state);
-    expenses.prepend(monthSelector(state, render));
+    expenses.prepend(monthSelector(state, render, { analysis: true }));
     section.append(movementAnalysisCard(state), expenses);
     return section;
   }
@@ -865,8 +1005,8 @@ const BALANCE_MONTHS = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", 
 const BALANCE_PLOT_HEIGHT = 156;
 
 function movementAnalysisCard(state) {
-  const history = calculateMonthlyHistory(state.movements);
-  const currentMonth = todayCivilDate().slice(0, 7);
+  const history = calculateMonthlyHistory(state.movements, state.monthlySummaries.values());
+  const { currentMonth } = state.monthWindow;
   const years = monthlyBalanceYears(history, currentMonth);
   const card = element("section", "chart-card balance-card");
   const heading = element("div", "chart-heading");
@@ -895,7 +1035,8 @@ function movementAnalysisCard(state) {
       return;
     }
     const summary = element("div", "balance-summary");
-    for (const [label, cents] of [["Bilancio del periodo", period.totalCents], ["Media mensile", period.averageCents]]) {
+    for (const [label, cents] of [["Bilancio del periodo", period.totalCents], ["Media mensile", period.averageCents],
+      ["Entrate del periodo", period.incomeCents], ["Uscite del periodo", -period.expenseCents]]) {
       const metric = element("div", "investment-metric");
       const tone = state.amountsHidden ? "" : cents > 0 ? "positive" : cents < 0 ? "negative" : "";
       metric.append(element("span", "metric-detail", label), element("strong", tone, balanceAmount(state, cents)));
@@ -1042,7 +1183,12 @@ function monthlyBalancePlot(months) {
 }
 
 function expenseBreakdownAnalysisCard(state) {
-  const card = element("section", "chart-card"); const summary = calculateMonthlySummary(state.movements, state.selectedMonth); card.append(element("h2", "setting-title", "Suddivisione delle spese"));
+  const card = element("section", "chart-card"); card.append(element("h2", "setting-title", "Suddivisione delle spese"));
+  if (!canEditMonth(state, state.analysisMonth)) {
+    card.append(element("p", "empty-copy", "La ripartizione delle spese è disponibile solo per i mesi attivi."));
+    return card;
+  }
+  const summary = calculateMonthlySummary(state.movements, state.analysisMonth);
   if (summary.expenseCents === 0) { card.append(element("p", "empty-copy", "Nessuna uscita registrata nel mese selezionato.")); return card; }
   const types = [["fixed", "Fisse", "#7299EA"], ["variable", "Variabili", "#E3B66F"], ["extraordinary", "Straordinarie", "#A78BDF"]];
   for (const [type, label, color] of types) {
@@ -1062,7 +1208,7 @@ function expenseBreakdownAnalysisCard(state) {
 function shortChartDate(civilDate) { return `${civilDate.slice(8, 10)}/${civilDate.slice(5, 7)}/${civilDate.slice(2, 4)}`; }
 
 function compareSnapshotsDescending(left, right) {
-  return `${right.effectiveDate}${right.createdAt ?? ""}${right.id}`.localeCompare(`${left.effectiveDate}${left.createdAt ?? ""}${left.id}`);
+  return compareSnapshots(right, left);
 }
 
 function pendingView(title, copy, note) {
@@ -1077,7 +1223,8 @@ function settingsView(state, render) {
   const section = element("section", "preferences");
   section.append(element("h1", "page-title", "Impostazioni"));
   const backupDate = state.settings.find((item) => item.key === "backup.lastExportPreparedAt")?.value;
-  const backupStatus = backupDate ? `Ultimo file preparato il ${new Date(backupDate).toLocaleDateString("it-IT")}` : "Nessun backup esportato";
+  const backupStatus = state.maintenance.pending ? "Copia di sicurezza richiesta per il consolidamento" :
+    backupDate ? `Ultimo file preparato il ${new Date(backupDate).toLocaleDateString("it-IT")}` : "Nessun backup esportato";
   const groups = [
     ["Movimenti", [
       ["Categorie", "Personalizza le categorie di entrate e uscite", "tag", "Gestisci categorie", "categoriesPanel"],
@@ -1143,7 +1290,7 @@ function storageProtectionRow(state, render) {
 function recurringPlannedPanel(state, render) {
   const panel = element("section", "backup-panel");
   const editing = state.recurringPlannedMovements.find((item) => item.id === state.editingRecurringTemplateId) ?? null;
-  panel.append(element("p", "empty-copy", "Le ricorrenze creano un previsto solo quando apri l’app nel mese corrente. Non generano mesi futuri."), recurringTemplateForm(state, render, editing));
+  panel.append(element("p", "empty-copy", "Quando Capitale è aperta, ogni ricorrenza attiva genera un previsto per il mese corrente. Le istanze scadute vengono eliminate e il modello resta disponibile."), recurringTemplateForm(state, render, editing));
   const list = element("section", "position-list");
   for (const template of [...state.recurringPlannedMovements].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     const category = state.categories.find((item) => item.id === template.categoryId);
@@ -1211,7 +1358,7 @@ function erasePanel(state, render) {
   panel.append(backup);
   if (!state.eraseConfirmed) { const acknowledge = button("Ho compreso: continua", "Prima conferma per cancellare tutti i dati", "delete-button"); acknowledge.addEventListener("click", () => { state.eraseConfirmed = true; render(); }); panel.append(acknowledge, status); return panel; }
   const erase = button("Cancella definitivamente tutti i dati", "Seconda conferma: cancella definitivamente tutti i dati", "delete-button");
-  erase.addEventListener("click", async () => { try { erase.disabled = true; await state.database.clearAllData(); state.pinRecord = null; state.locked = false; state.erasePanel = false; state.eraseConfirmed = false; await state.refreshPositions(); } catch (error) { status.textContent = error.message || "Cancellazione locale non riuscita."; erase.disabled = false; } });
+  erase.addEventListener("click", async () => { try { erase.disabled = true; await state.database.clearAllData(); state.pinRecord = null; state.locked = false; state.erasePanel = false; state.eraseConfirmed = false; await state.maintainMonths({ reload: true }); } catch (error) { status.textContent = error.message || "Cancellazione locale non riuscita."; erase.disabled = false; } });
   panel.append(element("p", "feature-note", "Seconda conferma richiesta: i dati verranno rimossi solo premendo il pulsante seguente."), erase, status); return panel;
 }
 
@@ -1237,34 +1384,104 @@ function pinPanel(state, render) { const panel = element("section", "backup-pane
 
 function backupPanel(state, render) {
   const panel = element("section", "backup-panel"); const standard = button("Scarica backup JSON", "Scarica backup JSON", "primary-button"); const password = inputField("Password per backup cifrato o ripristino", "backup-password", "password", "Almeno 8 caratteri se cifrato"); password.input.required = false; const encrypted = button("Scarica backup cifrato", "Scarica backup cifrato", "secondary-button"); const csvMovements = button("Esporta movimenti CSV", "Esporta movimenti CSV", "secondary-button"); const csvPlannedMovements = button("Esporta previsti CSV", "Esporta movimenti previsti CSV", "secondary-button"); const csvPositions = button("Esporta patrimonio CSV", "Esporta patrimonio CSV", "secondary-button"); const file = inputField("File di backup", "backup-file", "file", ""); file.input.accept = ".json,application/json"; const load = button("Verifica file per ripristino", "Verifica file per ripristino", "secondary-button"); const status = element("p", "form-error");
+  if (state.maintenance.pending) panel.append(consolidationPanel(state, password));
   standard.addEventListener("click", async () => { try { downloadJson(await createBackup(state.database), backupFilename()); await markBackupPrepared(state); status.textContent = "Backup JSON preparato per il download."; } catch (error) { status.textContent = error.message; } });
   encrypted.addEventListener("click", async () => { try { encrypted.disabled = true; downloadJson(await encryptBackup(await createBackup(state.database), password.input.value), backupFilename(true)); await markBackupPrepared(state); status.textContent = "Backup cifrato preparato per il download."; } catch (error) { status.textContent = error.message; } finally { encrypted.disabled = false; } });
   csvMovements.addEventListener("click", () => downloadText(movementsCsv(state.movements, state.categories), "Capitale_movimenti.csv", "text/csv;charset=utf-8")); csvPlannedMovements.addEventListener("click", () => downloadText(plannedMovementsCsv(state.plannedMovements, state.categories), "Capitale_previsti.csv", "text/csv;charset=utf-8")); csvPositions.addEventListener("click", () => downloadText(positionsCsv(state.positions), "Capitale_patrimonio.csv", "text/csv;charset=utf-8"));
   load.addEventListener("click", async () => { try { const selected = file.input.files?.[0]; if (!selected) throw new Error("Seleziona prima un file di backup."); const parsed = JSON.parse(await selected.text()); state.pendingRestore = parsed.format === "capitale-encrypted-backup" ? await decryptBackup(parsed, password.input.value) : validateBackup(parsed); render(); } catch (error) { status.textContent = error.message || "File di backup non valido."; } });
-  panel.append(element("p", "empty-copy", "Il backup standard contiene dati finanziari leggibili. Quello cifrato richiede la password per il ripristino."), standard, password.wrapper, encrypted, csvMovements, csvPlannedMovements, csvPositions, file.wrapper, load);
+  if (!state.maintenance.pending) {
+    panel.append(element("p", "empty-copy", "Il backup standard contiene dati finanziari leggibili. Quello cifrato richiede la password per il ripristino."), standard, password.wrapper, encrypted);
+  }
+  panel.append(csvMovements, csvPlannedMovements, csvPositions, file.wrapper, load);
   if (state.pendingRestore) {
     const counts = Object.entries(state.pendingRestore.data).map(([store, records]) => `${store}: ${records.length}`).join(" · ");
     const restore = button("Conferma ripristino completo", "Conferma ripristino completo", "delete-button");
+    const original = confirmationField("Conserverò questo file originale come copia di sicurezza.");
+    panel.append(element("p", "feature-note", `Backup verificato — ${counts}`));
+    if (restoreNeedsSafetyCopy(state.pendingRestore, state.now())) {
+      panel.append(element("p", "empty-copy", RETENTION_NOTICE), original.wrapper);
+    }
     restore.addEventListener("click", async () => {
       if (!window.confirm("Sicuro di voler sostituire tutti i dati locali con questo backup?")) return;
       restore.disabled = true;
       status.textContent = "";
       try {
-        await restoreBackup(state.database, state.pendingRestore);
+        await restoreBackup(state.database, state.pendingRestore, { originalFileKept: original.input.checked });
         state.pendingRestore = null;
         state.backupPanel = false;
-        await state.refreshPositions();
+        await state.maintainMonths({ reload: true });
       } catch (error) {
         status.textContent = error.message || "Ripristino locale non riuscito.";
         restore.disabled = false;
       }
     });
-    panel.append(element("p", "feature-note", `Backup verificato — ${counts}`), restore);
+    panel.append(restore);
   }
   const automatic = webhookPanel(state.webhookBackup, { element, button, inputField });
   panel.append(status, automatic.panel);
   state.unsubscribeWebhookPanel = automatic.subscribe?.();
   return panel;
+}
+
+function consolidationPanel(state, password) {
+  const section = element("section", "backup-panel");
+  const standard = button("Scarica copia preliminare JSON", "Scarica copia preliminare JSON", "secondary-button");
+  const encrypted = button("Scarica copia preliminare cifrata", "Scarica copia preliminare cifrata", "secondary-button");
+  const saved = confirmationField("Ho verificato che il file sia salvato e lo conserverò.");
+  const confirm = button("Conferma consolidamento", "Conferma consolidamento", "primary-button");
+  const status = element("p", "form-error");
+  status.setAttribute("role", "status");
+  const confirmation = element("div", "backup-panel");
+  confirmation.hidden = true;
+  confirm.disabled = true;
+  let safetyCopy;
+  const prepare = async (withPassword) => {
+    standard.disabled = encrypted.disabled = true;
+    confirmation.hidden = true;
+    saved.input.checked = false;
+    confirm.disabled = true;
+    try {
+      const { backup, safetyCopy: proof } = await createConsolidationBackup(state.database, state.now());
+      const file = withPassword ? await encryptBackup(backup, password.input.value) : backup;
+      downloadJson(file, backupFilename(withPassword, state.now()));
+      await markBackupPrepared(state);
+      safetyCopy = proof;
+      confirmation.hidden = false;
+      status.textContent = "File preparato. Apri File o la cartella dei download e verifica che sia disponibile.";
+    } catch (error) {
+      status.textContent = error.message || "Non è stato possibile preparare la copia.";
+    } finally {
+      standard.disabled = encrypted.disabled = false;
+    }
+  };
+  standard.addEventListener("click", () => void prepare(false));
+  encrypted.addEventListener("click", () => void prepare(true));
+  saved.input.addEventListener("change", () => { confirm.disabled = !saved.input.checked; });
+  confirm.addEventListener("click", async () => {
+    if (!saved.input.checked || !safetyCopy) return;
+    standard.disabled = encrypted.disabled = saved.input.disabled = confirm.disabled = true;
+    try {
+      await state.maintainMonths({ safetyCopy, reload: true });
+    } catch (error) {
+      status.textContent = error.message || "Il consolidamento non è riuscito.";
+      standard.disabled = encrypted.disabled = saved.input.disabled = false;
+      confirm.disabled = !saved.input.checked;
+    }
+  });
+  confirmation.append(saved.wrapper, confirm);
+  section.append(element("h3", "setting-title", "Copia di sicurezza prima del consolidamento"),
+    element("p", "empty-copy", RETENTION_NOTICE),
+    element("p", "empty-copy", "Salva una copia completa e conferma di averla conservata. Il file JSON standard contiene dati finanziari leggibili."),
+    standard, password.wrapper, encrypted, confirmation, status);
+  return section;
+}
+
+function confirmationField(text) {
+  const wrapper = element("label", "field-label backup-confirmation");
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  wrapper.append(input, document.createTextNode(` ${text}`));
+  return { wrapper, input };
 }
 
 function createNavigation(state, render) {
@@ -1283,7 +1500,6 @@ function investmentMetric(label, state, cents, percent = null) { const item = el
 function inputField(label, name, type, placeholder) { const wrapper = element("label", "form-field"); wrapper.append(element("span", "field-label", label)); const input = element("input", "field-input"); input.name = name; input.type = type; input.placeholder = placeholder; input.required = true; wrapper.append(input); return { wrapper, input }; }
 function selectField(label, name, options) { const wrapper = element("label", "form-field"); wrapper.append(element("span", "field-label", label)); const input = element("select", "field-input"); input.name = name; for (const [value, text] of options) { const option = document.createElement("option"); option.value = value; option.textContent = text; input.append(option); } wrapper.append(input); return { wrapper, input }; }
 function positionTypeLabel(type) { return { checking: "Conto corrente", deposit: "Conto deposito", etf: "ETF", bond: "Obbligazione", cash: "Contanti" }[type] ?? type; }
-function shiftMonth(month, offset) { const [year, monthNumber] = month.split("-").map(Number); const date = new Date(year, monthNumber - 1 + offset, 1); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`; }
 function formatMonth(month) { const [year, monthNumber] = month.split("-").map(Number); return new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric" }).format(new Date(year, monthNumber - 1, 1)); }
 function downloadJson(data, filename) { const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })); const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 0); }
 function downloadText(data, filename, type) { const url = URL.createObjectURL(new Blob([data], { type })); const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 0); }

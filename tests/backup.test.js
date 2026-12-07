@@ -1,15 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
-import { createBackup, restoreBackup, validateBackup } from "../js/backup/backup.js";
+import { BACKUP_FORMAT_VERSION, createBackup, restoreBackup, validateBackup } from "../js/backup/backup.js";
 import { decryptBackup, encryptBackup } from "../js/backup/crypto.js";
 import { movementsCsv, plannedMovementsCsv, positionsCsv } from "../js/backup/csv.js";
 import { createPinRecord, verifyPin } from "../js/security/pin.js";
 import { CapitaleDatabase } from "../js/db/database.js";
 import { STORE } from "../js/db/schema.js";
 
+function openDatabase(options = {}) {
+  return CapitaleDatabase.open({ now: () => new Date(2026, 11, 5, 12), ...options });
+}
+
 test("esporta e ripristina i dati senza esportare la sicurezza locale", async () => {
-  const db = await CapitaleDatabase.open();
+  const db = await openDatabase();
   await db.put(STORE.movements, { id: "backup-movement", kind: "income", amountCents: 100, categoryId: "income-other", date: "2026-11-27" });
   await db.put(STORE.security, { key: "pin", value: "non-esportabile" });
   const backup = await createBackup(db, new Date("2026-11-27T10:00:00.000Z"));
@@ -22,13 +26,13 @@ test("esporta e ripristina i dati senza esportare la sicurezza locale", async ()
 });
 
 test("include previsti e ricorrenze nel backup senza confonderli con i registrati", async () => {
-  const db = await CapitaleDatabase.open({ databaseName: "capitale-backup-planned-test" });
+  const db = await openDatabase({ databaseName: "capitale-backup-planned-test", now: () => new Date(2026, 10, 30, 12) });
   await db.clearAllData();
   const template = { id: "backup-template", kind: "expense", amountCents: 1000, categoryId: "expense-fixed-bills", expenseType: "fixed", dayOfMonth: 31, startsOn: "2026-11-01", active: true };
   const planned = { id: "backup-planned", kind: "expense", amountCents: 1000, categoryId: "expense-fixed-bills", expenseType: "fixed", date: "2026-11-30", recurringTemplateId: template.id, recurrenceMonth: "2026-11", occurrenceKey: `${template.id}:2026-11` };
   await db.put(STORE.recurringPlannedMovements, template); await db.put(STORE.plannedMovements, planned);
   const backup = await createBackup(db, new Date("2026-11-30T10:00:00.000Z"));
-  assert.equal(backup.formatVersion, 2); assert.deepEqual(backup.data[STORE.plannedMovements], [planned]);
+  assert.equal(backup.formatVersion, BACKUP_FORMAT_VERSION); assert.deepEqual(backup.data[STORE.plannedMovements], [planned]);
   await db.clearAllData(); await restoreBackup(db, backup);
   assert.deepEqual(await db.get(STORE.plannedMovements, planned.id), planned);
   assert.deepEqual(await db.get(STORE.recurringPlannedMovements, template.id), template);
@@ -45,8 +49,8 @@ test("rifiuta formati e identificatori duplicati", () => {
 });
 
 test("round-trip standard e cifrato ricostruisce i dati senza alterare la sicurezza locale", async () => {
-  const source = await CapitaleDatabase.open({ databaseName: "capitale-backup-source-test" });
-  const target = await CapitaleDatabase.open({ databaseName: "capitale-backup-target-test" });
+  const source = await openDatabase({ databaseName: "capitale-backup-source-test" });
+  const target = await openDatabase({ databaseName: "capitale-backup-target-test" });
   await source.clearAllData(); await target.clearAllData();
   const position = { id: "roundtrip-position", type: "etf", name: "ETF sintetico", status: "active", currentValueCents: 125000, investedCapitalCents: 100000 };
   const movement = { id: "roundtrip-movement", kind: "expense", expenseType: "variable", amountCents: 1234, categoryId: "expense-variable-other", date: "2026-11-27" };
@@ -65,7 +69,7 @@ test("round-trip standard e cifrato ricostruisce i dati senza alterare la sicure
 });
 
 test("un ripristino non valido conserva intatti i dati esistenti", async () => {
-  const db = await CapitaleDatabase.open({ databaseName: "capitale-backup-atomic-test" });
+  const db = await openDatabase({ databaseName: "capitale-backup-atomic-test" });
   await db.clearAllData();
   const existing = { id: "preserve-movement", kind: "income", amountCents: 100, categoryId: "income-other", date: "2026-11-27" };
   await db.put(STORE.movements, existing);

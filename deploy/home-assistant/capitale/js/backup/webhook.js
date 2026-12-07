@@ -164,7 +164,7 @@ export class WebhookBackup {
 
   #onChange(reason) {
     if (this.#stopped) return;
-    if (reason === "edit") void this.wake();
+    if (reason === "edit" || reason === "consolidation") void this.wake();
     else void this.refresh();
     if (reason === "restore" || reason === "configuration") {
       this.#options.clearTimer(this.#timer);

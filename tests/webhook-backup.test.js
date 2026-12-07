@@ -65,7 +65,7 @@ async function setup(t, overrides = {}) {
     ...overrides
   };
   async function connect(onOpen) {
-    const db = await CapitaleDatabase.open({ databaseName: name });
+    const db = await CapitaleDatabase.open({ databaseName: name, now: () => new Date(time) });
     onOpen?.(db);
     const runner = new WebhookBackup(db, options);
     let status;
@@ -509,4 +509,45 @@ test("in un browser che non persiste CryptoKey lo sblocco di sessione verifica l
   assert.equal(ctx.calls.length, 2);
   assert.equal(reopened.status().status, "accepted");
   assert.equal((await decryptBackup(JSON.parse(ctx.calls[1].body), password)).data.movements[0].amountCents, 701);
+});
+
+test("una sola revisione di consolidamento accoda il backup completo, anche con webhook offline o in errore", async (t) => {
+  const ctx = await setup(t);
+  const { db, calls, runner } = ctx;
+  await db.put(STORE.movements, movement);
+  await db.put(STORE.plannedMovements, { ...movement, id: "previsto-scaduto" });
+  await ctx.configure();
+  await ctx.confirm();
+  const before = await db.getWebhookBackupState();
+
+  ctx.online(false);
+  ctx.advance(Date.parse("2027-03-01T10:00:00Z") - initialTime);
+  assert.deepEqual(await db.consolidateMonthlyData(), { changed: true, pending: false });
+  await runner.wake();
+  assert.equal(calls.length, 1);
+  assert.equal(ctx.status().status, "offline");
+  assert.equal((await db.getWebhookBackupState()).revision, before.revision + 1);
+  assert.equal(await db.get(STORE.movements, movement.id), undefined);
+  assert.equal(await db.get(STORE.plannedMovements, "previsto-scaduto"), undefined);
+
+  ctx.respond(() => new Response(null, { status: 503 }));
+  ctx.online(true);
+  await runner.wake();
+  assert.equal(calls.length, 2);
+  assert.equal(ctx.status().pending, true);
+  assert.equal((await db.getWebhookBackupState()).failure.code, "http");
+  for (const call of calls.slice(1)) {
+    const { data } = await decryptBackup(JSON.parse(call.body), password);
+    assert.deepEqual(data.monthlySummaries, [{ id: "2026-12", incomeCents: movement.amountCents, expenseCents: 0 }]);
+    assert.deepEqual(data.movements, []);
+    assert.deepEqual(data.plannedMovements, []);
+  }
+  ctx.respond(() => new Response(null, { status: 204 }));
+  ctx.advance(60_000);
+  await runner.wake();
+  assert.equal(calls.length, 3);
+  assert.equal(ctx.status().pending, false);
+  assert.deepEqual(await db.consolidateMonthlyData(), { changed: false, pending: false });
+  await runner.wake();
+  assert.equal(calls.length, 3);
 });

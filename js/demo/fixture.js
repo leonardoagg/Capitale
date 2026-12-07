@@ -1,4 +1,5 @@
 import { defaultCategories, STORE } from "../db/schema.js";
+import { monthlyWindow } from "../domain/monthly-consolidation.js";
 
 // La demo può evolvere senza trattenere una connessione IndexedDB di una versione precedente.
 // È intenzionalmente distinta sia dall'app reale sia dalle versioni demo storiche.
@@ -46,8 +47,14 @@ export function createDemoData() { return { [STORE.positions]: structuredClone(p
 
 export async function seedDemoData(database) {
   if (!(await database.getAll(STORE.positions)).length) { await database.replaceExportedData(createDemoData()); return true; }
+  if ((await database.get(STORE.settings, "demo.fixtureVersion"))?.value >= 2) return false;
   const data = createDemoData();
-  if (!(await database.getAll(STORE.plannedMovements)).length) for (const movement of data[STORE.plannedMovements]) await database.put(STORE.plannedMovements, movement);
+  const { currentMonth } = monthlyWindow();
+  if (!(await database.getAll(STORE.plannedMovements)).length) {
+    for (const movement of data[STORE.plannedMovements].filter(({ date }) => date.slice(0, 7) >= currentMonth)) {
+      await database.put(STORE.plannedMovements, movement);
+    }
+  }
   if (!(await database.getAll(STORE.recurringPlannedMovements)).length) for (const template of data[STORE.recurringPlannedMovements]) await database.put(STORE.recurringPlannedMovements, template);
   await database.put(STORE.settings, { key: "demo.fixtureVersion", value: 2 });
   return false;
