@@ -100,7 +100,19 @@ GitHub Pages è un canale previsto ma non è attualmente configurato o verificat
 
 ## Documentazione
 
+- [CHANGELOG.md](CHANGELOG.md) raccoglie la versione corrente e le modifiche di ogni versione.
 - [SPECIFICATIONS.md](SPECIFICATIONS.md): requisiti funzionali e tecnici.
 - [ROADMAP.md](ROADMAP.md): stato delle milestone e verifiche pendenti.
 - [Inserimento assistito tra conti e movimenti](docs/account-movement-assistant.md).
 - [docs/](docs): decisioni e note di implementazione.
+
+## Versionamento
+
+Ogni merge in `main` produce una nuova versione dell’app. Prendi come base la versione in `package.json` su `main` e aggiorna la pull request prima della merge:
+
+1. Incrementa la patch per correzioni e miglioramenti circoscritti (`1.0.0` → `1.0.1`) o la minor per nuove funzionalità e cambiamenti significativi (`1.0.0` → `1.1.0`). Esegui `npm version <versione> --no-git-tag-version` per aggiornare `package.json` e `package-lock.json` insieme.
+2. Aggiungi in testa al [changelog](CHANGELOG.md) una sezione `## [versione] - YYYY-MM-DD` con la data e un riepilogo delle modifiche. Conserva le voci precedenti.
+3. Esegui `npm test` e attendi i controlli GitHub Actions della pull request. Se `main` avanza nel frattempo, aggiorna il branch e ricalcola la versione prima della merge.
+4. Dopo la merge e i test su `main`, GitHub Actions crea il tag Git annotato `v<versione>` sul commit integrato. Per verificare la creazione, controlla il job `release-tag` e l’elenco dei tag del repository.
+
+Lo schema IndexedDB, il formato dei backup e la revisione della cache del service worker seguono ciascuno il proprio versionamento. Il tag identifica il codice sorgente della versione. La checklist di distribuzione è nella [roadmap](ROADMAP.md).

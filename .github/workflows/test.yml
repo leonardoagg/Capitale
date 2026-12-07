@@ -12,8 +12,44 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install --ignore-scripts
       - run: npm test
+        env:
+          CAPITALE_VERSION_BASE: ${{ github.base_ref == 'main' && 'HEAD^1' || '' }}
+
+  release-tag:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release-tag-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Crea il tag della versione
+        run: |
+          version=$(node --print 'require("./package.json").version')
+          tag="v$version"
+          ref="refs/tags/$tag"
+          git fetch origin --tags
+
+          if git show-ref --verify --quiet "$ref"; then
+            if [ "$(git rev-parse "$ref^{commit}")" != "$GITHUB_SHA" ]; then
+              echo "::error::Il tag $tag appartiene già a un altro commit."
+              exit 1
+            fi
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$tag" "$GITHUB_SHA" -m "Capitale $version"
+          git push origin "$ref"

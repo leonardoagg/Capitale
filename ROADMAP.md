@@ -164,7 +164,7 @@ La revisione dei filtri del 2026-12-02 è verificata con `node --test` e Chrome 
 - [ ] Configurare Pages dalla sorgente appropriata (branch/cartella o workflow secondo struttura adottata), solo con autorizzazione dell'utente.
 - [ ] Verificare URL effettivo `https://<username>.github.io/capitale/` o quello configurato; non inventare username o link di deploy.
 - [ ] Eseguire smoke test online/offline della release e completare eventuale checklist iPhone residua.
-- [ ] Documentare versione effettivamente distribuita e limitazioni. Tag `v1.0.0` solo quando appropriato e autorizzato.
+- [ ] Documentare versione effettivamente distribuita e limitazioni. La versione iniziale del sorgente è registrata nel [changelog](CHANGELOG.md). I tag del sorgente seguono la [procedura di versionamento](README.md#versionamento).
 
 **Gate finale:** release staticamente distribuibile; app installabile e utilizzabile su iPhone; dati locali; backup e recupero collaudati; nessun costo ricorrente previsto. Se una verifica resta pendente, non dichiarare completato il gate.
 

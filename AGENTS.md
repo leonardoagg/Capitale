@@ -75,6 +75,7 @@ La struttura è indicativa, non un vincolo sui nomi dei moduli. Mantenere questi
 5. Documentare decisioni tecniche rilevanti e migrazioni in `docs/`, senza duplicare integralmente le specifiche.
 6. Non sovrascrivere modifiche dell'utente, usare comandi Git distruttivi, fare force push, cancellare database reali o cambiare visibilità/licenza del repository senza autorizzazione. Non eseguire push o pubblicazioni non richieste.
 7. Se un requisito non è verificabile nell'ambiente disponibile, esplicitare il limite, fornire una procedura riproducibile e non dichiarare il test superato.
+8. Per ogni merge in `main`, aggiornare la versione applicativa e `CHANGELOG.md` nella stessa pull request, secondo la procedura di [versionamento](README.md#versionamento). Dopo la merge e i test su `main`, verificare che GitHub Actions abbia creato il tag annotato `v<versione>` sul commit integrato.
 
 ## 6. Definizione di lavoro completato
 
