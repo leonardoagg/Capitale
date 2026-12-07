@@ -29,3 +29,11 @@ Verificati nel browser integrato i cinque contesti a 320 × 568, 390 × 844 e 12
 Patrimonio riunisce conti e strumenti in due elenchi tattili, con la scheda di dettaglio accessibile dall’intera riga. Movimenti mette in evidenza il bilancio del registro selezionato e mantiene la proiezione mensile in una scheda dedicata. In Analisi il selettore distingue patrimonio e movimenti. Il mese della ripartizione delle spese si cambia direttamente sopra il grafico. In Impostazioni ogni riga apre il relativo pannello e mostra lo stato del PIN o del backup quando pertinente.
 
 Nella demo locale sono stati provati i dettagli di un ETF, il cambio mese, il modulo dei previsti, i due ambiti di Analisi, il filtro a una fotografia e l’oscuramento degli importi. Sono stati aperti i pannelli categorie, ricorrenze, backup e PIN. Le pagine principali sono state misurate a 320, 390 e 1280 px senza scorrimento orizzontale. Il collaudo su dispositivo fisico resta nella checklist M7.
+
+## Azioni dei movimenti · 7 dicembre 2026
+
+I tre puntini di Previsti e Registrati aprono lo stesso pannello dal basso. Il dialogo nativo rende inattiva la pagina sottostante mentre è aperto, compresa la barra inferiore. Il pannello rispetta la safe area e scorre internamente se lo spazio è ridotto. Si chiude con «Chiudi», un tocco all’esterno o Escape, riportando il focus ai tre puntini. «Elimina» apre la conferma prima di cancellare il movimento selezionato.
+
+Verificati con la demo sintetica l’ultimo elemento dei due elenchi, l’apertura del modello ricorrente, l’annullamento e la conferma dell’eliminazione. Collaudo in Chrome a 320 × 568, 390 × 844 e 1280 × 720, con riapertura offline, e in WebKit a 390 × 844. In Chrome a 390 × 844, dopo la chiusura di tutte le schede l’aggiornamento della cache da v65 a v66 ha conservato un previsto sintetico e il nuovo pannello si è aperto anche offline. La stessa prova è passata con l’aggiornamento da v66 a v67 per Capitale 1.0.2.
+
+**Verifica pendente su iPhone:** in Safari e dalla PWA installata, aprire la demo, entrare in Movimenti e scorrere fino all’ultima riga di ciascuna scheda. Aprire i tre puntini, verificare che «Elimina» sia interamente visibile e annullare la conferma. Ripetere dopo avere ruotato il dispositivo.

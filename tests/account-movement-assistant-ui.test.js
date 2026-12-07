@@ -284,7 +284,8 @@ test("nuova uscita: solo conti compatibili, anteprima negativa, un solo salvatag
   ui.fill("amount", "40", edit);
   await ui.finish(edit);
   ui.noProposal();
-  ui.click("Cancella movimento Supermercato");
+  ui.click("Altre azioni per Supermercato");
+  ui.click("Elimina", ui.find(".action-sheet[open]"));
   await waitFor(() => !document.querySelector(".registered-movement-row"));
   ui.noProposal();
   assert.deepEqual(await ui.db.exportData(), { ...after, movements: [] });
@@ -442,13 +443,17 @@ test("previsti e ricorrenze restano separati, la conversione esplicita propone i
   const plannedRows = document.querySelectorAll(".planned-movement-row");
   const recurringRow = [...plannedRows].find((row) => row.textContent.includes("Ricorrente"));
   const oneOffRow = [...plannedRows].find((row) => row.textContent.includes("Una tantum"));
-  ui.click("Modifica movimento Supermercato", oneOffRow);
+  ui.click("Altre azioni per Supermercato", oneOffRow);
+  const sheet = ui.find(".action-sheet[open]");
+  assert.deepEqual([...sheet.querySelectorAll(".action-sheet-button")].map((choice) => choice.textContent), ["Modifica", "Elimina"]);
+  ui.click("Modifica", sheet);
   const edit = ui.find(".movement-ledger form");
   ui.fill("amount", "40", edit);
   await ui.finish(edit);
   ui.noProposal();
   const currentOneOff = [...document.querySelectorAll(".planned-movement-row")].find((row) => row.textContent.includes("Una tantum"));
-  ui.click("Cancella movimento Supermercato", currentOneOff);
+  ui.click("Altre azioni per Supermercato", currentOneOff);
+  ui.click("Elimina", ui.find(".action-sheet[open]"));
   await waitFor(() => !currentOneOff.isConnected);
   ui.noProposal();
   assert.ok(!recurringRow.isConnected);
@@ -489,6 +494,56 @@ test("in fondo alle Impostazioni appare la versione dell’app", async (t) => {
   ui.click("Apri impostazioni");
   const footer = ui.find(".preferences > :last-child");
   assert.equal(footer.textContent, `Versione ${APP_VERSION}`);
+});
+
+test("il pannello dei previsti ricorrenti torna ai tre puntini o apre il modello corretto", async (t) => {
+  const ui = await setup(t, { prepare: (db) => db.put(STORE.recurringPlannedMovements, {
+    ...expense, id: "modello", description: "Ricorrenza sintetica", startsOn: todayCivilDate(),
+    dayOfMonth: 1, active: true, createdAt: new Date().toISOString()
+  }) });
+  ui.click("Movimenti");
+  ui.click("Mostra movimenti previsti");
+  const trigger = ui.button("Altre azioni per Ricorrenza sintetica");
+  assert.equal(trigger.getAttribute("aria-haspopup"), "dialog");
+  trigger.click();
+  const sheet = ui.find(".action-sheet[open]");
+  assert.deepEqual([...sheet.querySelectorAll(".action-sheet-button")].map((choice) => choice.textContent),
+    ["Modifica", "Modifica ricorrenza", "Elimina"]);
+  sheet.dispatchEvent(new window.Event("cancel", { cancelable: true }));
+  assert.equal(sheet.isConnected, false);
+  assert.equal(document.activeElement, trigger);
+  trigger.click();
+  ui.click("Modifica ricorrenza", ui.find(".action-sheet[open]"));
+  assert.equal(document.querySelector(".action-sheet"), null);
+  const editor = ui.field("recurring-description", ui.find(".modal-panel form"));
+  assert.equal(editor.value, "Ricorrenza sintetica");
+});
+
+test("l’azione Elimina dei registrati richiede conferma e agisce solo sulla riga selezionata", async (t) => {
+  const other = { ...expense, id: "altra-uscita", description: "Seconda uscita" };
+  const ui = await setup(t, { prepare: async (db) => {
+    await db.put(STORE.movements, expense);
+    await db.put(STORE.movements, other);
+  } });
+  ui.click("Movimenti");
+  const trigger = ui.button("Altre azioni per Seconda uscita");
+  trigger.click();
+  let sheet = ui.find(".action-sheet[open]");
+  assert.deepEqual([...sheet.querySelectorAll(".action-sheet-button")].map((choice) => choice.textContent), ["Elimina"]);
+  window.confirm = () => false;
+  ui.click("Elimina", sheet);
+  assert.equal(sheet.isConnected, false);
+  assert.equal(document.activeElement, trigger);
+  assert.ok(await ui.db.get(STORE.movements, other.id));
+
+  window.confirm = () => true;
+  trigger.click();
+  sheet = ui.find(".action-sheet[open]");
+  ui.click("Elimina", sheet);
+  await waitFor(() => !trigger.isConnected);
+  assert.equal(await ui.db.get(STORE.movements, other.id), undefined);
+  assert.ok(await ui.db.get(STORE.movements, expense.id));
+  ui.noProposal();
 });
 
 test("disattivazione e riattivazione persistenti senza variazioni finanziarie", async (t) => {

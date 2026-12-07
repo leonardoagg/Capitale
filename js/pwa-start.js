@@ -1,5 +1,5 @@
 // La shell e il modulo che apre IndexedDB devono provenire dalla stessa release.
-const version = "capitale-shell-v66";
+const version = "capitale-shell-v67";
 const serviceWorker = navigator.serviceWorker;
 const controller = serviceWorker?.controller;
 const start = () => location.pathname.endsWith("/demo.html") ? import("./demo-app.js") : import("./app.js");

@@ -1,5 +1,9 @@
 # Registro delle modifiche di Capitale
 
+## [1.0.2] - 2026-12-07
+
+- **Movimenti.** I tre puntini di Previsti e Registrati aprono un pannello dal basso. Le azioni, inclusa l’eliminazione con conferma, sono raggiungibili anche sull’ultima riga.
+
 ## [1.0.1] - 2026-12-07
 
 - Mostrata in fondo alle Impostazioni la versione di Capitale in uso, disponibile anche offline.

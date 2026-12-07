@@ -35,3 +35,30 @@ export function modal(title, content, close, { native = false } = {}) {
   }
   return overlay;
 }
+
+export function actionSheet(title, label, actions) {
+  const trigger = button("•••", label, "action-sheet-trigger");
+  trigger.setAttribute("aria-haspopup", "dialog");
+  trigger.addEventListener("click", () => {
+    const choices = element("div", "action-sheet-actions");
+    const dismiss = () => {
+      dialog.close();
+      dialog.remove();
+      trigger.focus({ preventScroll: true });
+    };
+    const dialog = modal(title, choices, dismiss, { native: true });
+    dialog.classList.add("action-sheet");
+    dialog.querySelector(".modal-header button").autofocus = true;
+    for (const { label: actionLabel, run, danger } of actions) {
+      const choice = button(actionLabel, actionLabel, danger ? "action-sheet-button danger-button" : "action-sheet-button");
+      choice.addEventListener("click", () => {
+        dismiss();
+        run();
+      });
+      choices.append(choice);
+    }
+    trigger.after(dialog);
+    dialog.showModal();
+  });
+  return trigger;
+}
