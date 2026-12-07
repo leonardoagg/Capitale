@@ -35,7 +35,7 @@ test("la shell offline serve la demo e le risorse grafiche dal proprio sottoperc
     handlers.get("fetch")({ request: { url, method: "GET", mode }, respondWith: (promise) => { response = promise; } });
     return response;
   }
-  for (const path of ["demo.html", "index.html", "css/dashboard.css", "css/sections.css", "assets/rosette.svg", "js/ui/graphics.js", "js/backup/webhook.js", "js/db/protected-data.js", "js/ui/webhook-panel.js"]) {
+  for (const path of ["demo.html", "index.html", "css/dashboard.css", "css/sections.css", "assets/rosette.svg", "js/ui/graphics.js", "js/backup/webhook.js", "js/db/protected-data.js", "js/ui/webhook-panel.js", "js/pwa-start.js?v=65", "js/domain/monthly-consolidation.js"]) {
     assert.equal(await offline(scope + path), scope + path);
   }
   assert.equal(await offline(scope), scope + "index.html");
@@ -45,7 +45,7 @@ test("la shell offline serve la demo e le risorse grafiche dal proprio sottoperc
 
 test("il pacchetto Home Assistant include gli stessi filtri e la stessa shell offline", async () => {
   const bundle = new URL("../deploy/home-assistant/capitale/", import.meta.url);
-  for (const path of ["demo.html", "css/chart.css", "js/domain/movements.js", "js/domain/wealth.js", "js/ui/shell.js", "sw.js"]) {
+  for (const path of ["demo.html", "index.html", "css/chart.css", "js/domain/movements.js", "js/domain/wealth.js", "js/domain/monthly-consolidation.js", "js/pwa-start.js", "js/ui/shell.js", "sw.js"]) {
     const [source, deployed] = await Promise.all([
       readFile(new URL("../" + path, import.meta.url)),
       readFile(new URL(path, bundle))

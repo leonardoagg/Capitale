@@ -157,7 +157,7 @@ test("le finestre terminano sempre nel mese corrente anche a cavallo degli anni"
 });
 
 test("gestisce storico assente, mesi prima dello storico e periodi senza registrazioni", () => {
-  const empty = { months: [], totalCents: 0, averageCents: null };
+  const empty = { months: [], incomeCents: 0, expenseCents: 0, totalCents: 0, averageCents: null };
   assert.deepEqual(calculateMonthlyBalancePeriod([], "2026", "2026-03"), empty);
   assert.deepEqual(calculateMonthlyBalancePeriod(balanceHistory, "all", "2023-11"), empty);
   const recent = balanceHistory.slice(5);

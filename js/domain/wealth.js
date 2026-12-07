@@ -5,9 +5,13 @@ const LIQUIDITY_TYPES = new Set(["checking", "deposit", "cash"]);
 
 export const WEALTH_TYPE_LABELS = Object.freeze({ checking: "Conti correnti", deposit: "Conti deposito", cash: "Contanti", etf: "ETF", bond: "Obbligazioni" });
 
+export function compareSnapshots(left, right) {
+  return `${left.effectiveDate}${left.createdAt ?? ""}${left.id}`.localeCompare(`${right.effectiveDate}${right.createdAt ?? ""}${right.id}`);
+}
+
 export function latestSnapshotForDate(snapshots, effectiveDate) {
   return snapshots.filter((snapshot) => snapshot.effectiveDate === effectiveDate)
-    .sort((left, right) => `${right.createdAt}${right.id}`.localeCompare(`${left.createdAt}${left.id}`))[0];
+    .sort((left, right) => compareSnapshots(right, left))[0];
 }
 
 export function snapshotItemsFor(snapshotId, positions, createId) {

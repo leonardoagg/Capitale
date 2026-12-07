@@ -2,7 +2,11 @@ import { sumCents } from "./money.js";
 
 const EXPENSE_TYPES = ["fixed", "variable", "extraordinary"];
 
-export function calculateMonthlySummary(movements, month) {
+export function calculateMonthlySummary(movements, month, consolidated) {
+  if (consolidated) {
+    const { incomeCents = null, expenseCents = null } = consolidated;
+    return { incomeCents, expenseCents, balanceCents: incomeCents === null ? null : incomeCents - expenseCents, byExpenseType: null, movements: [] };
+  }
   const selected = movements.filter((movement) => movement.date.startsWith(`${month}-`));
   const incomeCents = sumCents(selected.filter((movement) => movement.kind === "income").map((movement) => movement.amountCents));
   const expenseCents = sumCents(selected.filter((movement) => movement.kind === "expense").map((movement) => movement.amountCents));
@@ -10,14 +14,19 @@ export function calculateMonthlySummary(movements, month) {
   return { incomeCents, expenseCents, balanceCents: incomeCents - expenseCents, byExpenseType, movements: selected };
 }
 
-export function calculateMonthlyHistory(movements) {
+export function calculateMonthlyHistory(movements, consolidated = []) {
+  const summaries = new Map(Array.from(consolidated, (summary) => [summary.id, summary]));
   const months = new Map();
   for (const movement of movements) {
     const month = movement.date.slice(0, 7);
+    if (summaries.has(month)) continue;
     const totals = months.get(month) ?? { month, incomeCents: 0, expenseCents: 0 };
-    if (movement.kind === "income") totals.incomeCents += movement.amountCents;
-    if (movement.kind === "expense") totals.expenseCents += movement.amountCents;
+    if (movement.kind === "income") totals.incomeCents = sumCents([totals.incomeCents, movement.amountCents]);
+    if (movement.kind === "expense") totals.expenseCents = sumCents([totals.expenseCents, movement.amountCents]);
     months.set(month, totals);
+  }
+  for (const { id, incomeCents, expenseCents } of summaries.values()) {
+    if (incomeCents !== undefined) months.set(id, { month: id, incomeCents, expenseCents });
   }
   return [...months.values()].sort((left, right) => left.month.localeCompare(right.month)).map((totals) => ({ ...totals, balanceCents: totals.incomeCents - totals.expenseCents }));
 }
@@ -31,7 +40,7 @@ export function monthlyBalanceYears(history, currentMonth) {
 export function calculateMonthlyBalancePeriod(history, period, currentMonth) {
   const firstMonth = history[0]?.month;
   if (!firstMonth || firstMonth > currentMonth) {
-    return { months: [], totalCents: 0, averageCents: null };
+    return { months: [], incomeCents: 0, expenseCents: 0, totalCents: 0, averageCents: null };
   }
 
   const currentYear = currentMonth.slice(0, 4);
@@ -59,9 +68,12 @@ export function calculateMonthlyBalancePeriod(history, period, currentMonth) {
   }
 
   const totalCents = sumCents(months.map(({ balanceCents }) => balanceCents ?? 0));
+  const selected = history.filter(({ month }) => month >= start && month <= end);
+  const incomeCents = sumCents(selected.map((month) => month.incomeCents));
+  const expenseCents = sumCents(selected.map((month) => month.expenseCents));
   const averageMagnitude = coveredMonths ? Math.round(Math.abs(totalCents) / coveredMonths) : null;
   const averageCents = totalCents < 0 && averageMagnitude ? -averageMagnitude : averageMagnitude;
-  return { months, totalCents, averageCents };
+  return { months, incomeCents, expenseCents, totalCents, averageCents };
 }
 
 export function calculatePlannedMonthlySummary(movements, month) {

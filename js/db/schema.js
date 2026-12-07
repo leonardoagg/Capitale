@@ -1,6 +1,6 @@
 export const DB_NAME = "capitale";
 // Distinto dalla versione dell'app (package.json) e dal formato dei backup.
-export const DB_SCHEMA_VERSION = 2;
+export const DB_SCHEMA_VERSION = 3;
 export const DB_VERSION = DB_SCHEMA_VERSION;
 
 export const STORE = Object.freeze({
@@ -8,6 +8,7 @@ export const STORE = Object.freeze({
   snapshots: "snapshots",
   snapshotItems: "snapshotItems",
   movements: "movements",
+  monthlySummaries: "monthlySummaries",
   plannedMovements: "plannedMovements",
   recurringPlannedMovements: "recurringPlannedMovements",
   categories: "categories",
@@ -17,8 +18,10 @@ export const STORE = Object.freeze({
 
 export const FINANCIAL_STORES = Object.freeze([
   STORE.positions, STORE.snapshots, STORE.snapshotItems, STORE.movements,
-  STORE.plannedMovements, STORE.recurringPlannedMovements
+  STORE.plannedMovements, STORE.recurringPlannedMovements, STORE.monthlySummaries
 ]);
+export const SAFETY_COPY_KEY = "retention.safetyCopy";
+export const PLANNED_BEFORE_KEY = "retention.plannedBefore";
 export const PROTECTED_STORES = Object.freeze([...FINANCIAL_STORES, STORE.categories]);
 export const EXPORTED_STORES = Object.freeze([...PROTECTED_STORES, STORE.settings]);
 
@@ -71,11 +74,24 @@ export function createSchema(database, transaction) {
   categories.createIndex("by-expense-type", "expenseType");
   database.createObjectStore(STORE.settings, { keyPath: "key" });
   database.createObjectStore(STORE.security, { keyPath: "key" });
+  database.createObjectStore(STORE.monthlySummaries, { keyPath: "id" });
   for (const category of defaultCategories()) transaction.objectStore(STORE.categories).put(category);
 }
 
-export function upgradeSchema(database, oldVersion) {
+export function upgradeSchema(database, transaction, oldVersion) {
   if (oldVersion < 2) createPlannedMovementStores(database);
+  if (oldVersion < 3) {
+    database.createObjectStore(STORE.monthlySummaries, { keyPath: "id" });
+    let marked = false;
+    for (const name of [STORE.movements, STORE.snapshots, STORE.plannedMovements]) {
+      const request = transaction.objectStore(name).count();
+      request.onsuccess = () => {
+        if (marked || !request.result) return;
+        transaction.objectStore(STORE.settings).put({ key: SAFETY_COPY_KEY, value: crypto.randomUUID() });
+        marked = true;
+      };
+    }
+  }
 }
 
 function createPlannedMovementStores(database) {

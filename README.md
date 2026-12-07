@@ -12,7 +12,7 @@ Capitale è una PWA locale per la gestione personale di patrimonio e movimenti m
 
 - Conti correnti, conti deposito liberi o vincolati, ETF, obbligazioni e contanti.
 - Aggiornamento manuale con fotografie atomiche dello storico.
-- Correzione ed eliminazione delle fotografie, archiviazione delle posizioni e dettagli degli investimenti.
+- Correzione ed eliminazione delle fotografie dei mesi attivi, archiviazione delle posizioni e dettagli degli investimenti.
 - Totali di liquidità, investimenti, capitale investito e plus/minusvalenza non realizzata.
 
 ### Movimenti
@@ -20,7 +20,8 @@ Capitale è una PWA locale per la gestione personale di patrimonio e movimenti m
 - Entrate e uscite registrate manualmente, con categorie personalizzabili e tre tipologie di spesa.
 - Riepiloghi mensili separati dal patrimonio.
 - Movimenti previsti una tantum e ricorrenti, sempre distinti dai registrati.
-- Conversione atomica di un previsto in movimento registrato.
+- Conversione atomica di un previsto corrente in movimento registrato.
+- Consolidamento mensile. Il dettaglio resta nei tre mesi attivi. I mesi precedenti conservano totali e fino a due fotografie. I previsti scaduti vengono eliminati.
 - Inserimento assistito tra conti correnti o contanti e movimenti effettivi, attivo di default e disattivabile in **Impostazioni → Movimenti**.
 
 ### Home e analisi
@@ -79,9 +80,13 @@ node --test
 ```
 
 La suite usa `fake-indexeddb` per la persistenza e `jsdom` per i test dell’interfaccia. Entrambe sono dipendenze di sviluppo.
-Include fixture storiche sintetiche di backup JSON e cifrati, test di ripristino verso il formato corrente, migrazione diretta IndexedDB e rollback atomico. Gli stessi test sono eseguiti da GitHub Actions a ogni push e pull request.
+Include fixture sintetiche di backup JSON e cifrati v1, v2 e v3, test di ripristino verso il formato corrente, migrazione diretta IndexedDB e rollback atomico. Gli stessi test sono eseguiti da GitHub Actions a ogni push e pull request.
 
-### Demo sintetica
+## Conservazione e backup
+
+Prima di eliminare per la prima volta il dettaglio di un archivio storico, Capitale chiede di salvare una copia completa e confermarne la conservazione in **Impostazioni → Backup e ripristino**. È possibile rimandare. I backup successivi contengono i riepiloghi mensili e le fotografie conservate. La copia precedente è necessaria per recuperare il dettaglio eliminato. La politica, i formati e il collaudo sono descritti in [Consolidamento mensile](docs/monthly-data-consolidation.md).
+
+## Demo sintetica
 
 Per esplorare le schermate senza dati personali, apri `http://localhost:8080/demo.html`. La demo utilizza un database IndexedDB separato e fixture sintetiche; dettagli in [docs/demo-data.md](docs/demo-data.md).
 

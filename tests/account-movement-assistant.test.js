@@ -21,7 +21,7 @@ const income = { id: "income", kind: "income", amountCents: 500, categoryId: "in
 async function setup(t) {
   const indexedDB = new IDBFactory();
   const open = async () => {
-    const db = await CapitaleDatabase.open({ indexedDB });
+    const db = await CapitaleDatabase.open({ indexedDB, now: () => new Date(now) });
     t.after(() => db.close());
     return db;
   };

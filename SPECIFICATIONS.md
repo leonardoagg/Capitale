@@ -55,9 +55,9 @@ ISIN e dettagli come tasso, cedola e scadenza sono facoltativi per facilitare l'
 
 - Creare, modificare e chiudere/archiviare posizioni. Le posizioni archiviate non contribuiscono al patrimonio corrente; lo storico resta consultabile.
 - «Aggiorna patrimonio»: schermata unica con tutte le posizioni attive, valori precedenti precompilati, nuovo totale in anteprima e possibilità di modificare capitale investito insieme al valore corrente, ove pertinente.
-- Alla conferma, salvare atomicamente uno snapshot datato con i valori di tutte le posizioni attive, inclusi quelli lasciati invariati. Conservare gli snapshot precedenti; nessuna modifica retroattiva implicita.
+- Alla conferma, salvare atomicamente uno snapshot datato con i valori di tutte le posizioni attive, inclusi quelli lasciati invariati. Conservare le fotografie secondo la finestra e il consolidamento descritti nel §4.6.
 - Aggiornamento possibile con qualsiasi frequenza; nessuna ricorrenza automatica. Mostrare data dell'ultimo snapshot e data dell'ultima rilevazione di ciascuna posizione se diversa. Un importo riportato senza nuova rilevazione non è una quotazione aggiornata.
-- Consentire correzione/eliminazione di snapshot con conferma e ricalcolo coerente. Non distruggere lo storico alla modifica del nome/tipo di una posizione; conservare nei record storici i metadati necessari a ricostruirlo.
+- Consentire correzione ed eliminazione, con conferma, delle fotografie dei mesi attivi. Non distruggere lo storico alla modifica del nome/tipo di una posizione; conservare nei record storici i metadati necessari a ricostruirlo.
 - Prima registrazione patrimoniale: lo storico inizia dalla prima fotografia effettiva; non inventare valori precedenti.
 - Creazione/archiviazione/aggiornamento dei valori correnti va associata a una fotografia coerente, evitando disallineamenti fra Home, Patrimonio e Analisi. Le modifiche puramente descrittive non richiedono un nuovo snapshot.
 
@@ -127,10 +127,10 @@ I Movimenti previsti servono a rappresentare accrediti e spese attesi con elevat
 - La schermata Movimenti ha due schede: **Registrati** e **Previsti**. Entrambe rispettano il mese selezionato; i rispettivi elenchi e totali non si mescolano.
 - Un previsto ha gli stessi campi di un movimento registrato: entrata/uscita, importo positivo in centesimi, categoria compatibile, tipologia obbligatoria per le uscite, data civile e descrizione facoltativa.
 - Totali previsti del mese: Entrate previste, Uscite previste e Netto previsto = entrate previste − uscite previste. Non includono i movimenti registrati del mese.
-- Un previsto una tantum appartiene esclusivamente al mese della sua data. Rimane consultabile anche se scaduto; non viene riportato in avanti né eliminato automaticamente.
-- Da un previsto l'utente può **Modificare**, **Eliminare** o **Registra**. Registra crea, dopo conferma atomica, un Movimento registrato con gli stessi campi e rimuove soltanto l'istanza prevista di quel mese. Solo dopo il commit può comparire la proposta facoltativa dell’assistente.
-- Le ricorrenze sono modelli gestiti in Impostazioni → **Movimenti previsti ricorrenti**. Un modello contiene gli stessi campi, il giorno del mese (1–31), stato attivo e data di inizio. Creare un modello nel mese corrente genera subito la relativa istanza prevista corrente; le generazioni successive avvengono una sola volta alla prima apertura dell'app nel mese corrente. Non vengono create istanze nei mesi futuri, non si recuperano mesi passati e l'apertura di un mese passato/futuro non genera dati.
-- Modificare, eliminare o registrare un'istanza non altera il modello ricorrente. Modificare/disattivare un modello influenza soltanto generazioni future; non riscrive istanze già generate. L'azione rapida «Modifica ricorrenza» dalla scheda Previsti porta al relativo modello.
+- Un previsto, anche se ricorrente, appartiene al mese della propria data. L’archivio conserva le istanze del mese corrente e dei mesi futuri. Elimina le istanze scadute secondo il §4.6.
+- Da un previsto corrente o futuro l’utente può **Modificare** o **Eliminare**. **Registra** è disponibile nel mese corrente. Registra crea, dopo conferma atomica, un Movimento registrato con gli stessi campi e rimuove soltanto l'istanza prevista di quel mese. Solo dopo il commit può comparire la proposta facoltativa dell’assistente.
+- Le ricorrenze sono modelli gestiti in Impostazioni → **Movimenti previsti ricorrenti**. Un modello contiene gli stessi campi, il giorno del mese (1–31), stato attivo e data di inizio. Creare un modello nel mese corrente genera subito la relativa istanza prevista corrente; le generazioni successive avvengono una sola volta per mese, all’apertura, al ritorno in primo piano o al cambio di mese mentre l’app è aperta. Non vengono create istanze nei mesi futuri, non si recuperano mesi passati e l'apertura di un mese passato/futuro non genera dati.
+- Modificare, eliminare o registrare un’istanza lascia invariata la regola ricorrente. La registrazione o l’eliminazione dell’istanza conserva l’informazione che il mese è già stato generato. Modificare/disattivare un modello influenza soltanto generazioni future; non riscrive istanze già generate. L'azione rapida «Modifica ricorrenza» dalla scheda Previsti porta al relativo modello.
 - Se il giorno configurato non esiste nel mese di destinazione (es. 31 febbraio), l'istanza usa l'ultimo giorno civile valido di quel mese.
 - Non esistono notifiche push, esecuzioni in background o addebiti automatici: la generazione avviene esclusivamente mentre l'app locale è aperta.
 
@@ -142,6 +142,16 @@ I Movimenti previsti servono a rappresentare accrediti e spese attesi con elevat
 - Le proposte sono facoltative. Rifiuto, chiusura, annullamento ed errore dell’operazione aggiuntiva lasciano valido il primo salvataggio. Nessun legame persistente, riconciliazione o sincronizzazione. Modificare o eliminare un movimento registrato lascia invariati i saldi e le fotografie.
 - Escludere depositi, investimenti, tipi diversi da `checking` e `cash`, posizioni archiviate, creazione, archiviazione ed eliminazione di posizioni, cambio di tipologia, saldo invariato, aggiornamento massivo anche con un solo conto, gestione delle fotografie, previsti non registrati e ricorrenze. Escludere anche restore, migrazioni e salvataggi aggiuntivi dell’assistente.
 - La preferenza **Impostazioni → Movimenti → Inserimento assistito tra conti e movimenti** è attiva per impostazione iniziale, anche se manca nei dati precedenti. Si può disattivare o riattivare offline. Il cambio della sola preferenza lascia invariati i dati finanziari e la revisione del backup automatico.
+
+### 4.6 Consolidamento mensile
+
+- Sono attivi il mese civile locale corrente e i due precedenti. In questi mesi restano consultabili e modificabili i movimenti registrati e le fotografie. Da dicembre a gennaio la finestra passa da ottobre–dicembre a novembre–gennaio. La soglia è fissa.
+- Per ogni mese precedente con informazioni si crea un riepilogo identificato da `YYYY-MM`. Se ci sono movimenti effettivi, si conservano soltanto entrate e uscite registrate in centesimi. Il bilancio è la differenza. Se esistono solo fotografie, il mese viene marcato come consolidato senza indicare un bilancio economico come registrato. I mesi completamente vuoti non generano record.
+- Dei mesi consolidati restano la prima e l’ultima fotografia effettive secondo data civile, timestamp di creazione e identificatore. Le rilevazioni conservano integralmente le proprie righe e le date originali. Se esiste una sola fotografia, resta una sola. Gli importi correnti delle posizioni e i saldi dei conti rimangono indipendenti.
+- Dai movimenti spariscono definitivamente date, descrizioni, categorie associate e altre informazioni individuali. Restano le categorie configurate. I riepiloghi e le fotografie conservate sono di sola lettura, anche se l’orologio del dispositivo torna indietro. Le date dei registrati si limitano ai mesi attivi. Eventuali movimenti futuri già presenti in un archivio storico si conservano in sola lettura finché il mese diventa attivo.
+- I previsti del mese corrente e dei mesi futuri restano separati. Le istanze precedenti, anche ricorrenti, vengono eliminate e non contribuiscono ai totali. Le regole di ricorrenza rimangono disponibili. Un mese scaduto non viene rigenerato.
+- Capitale verifica l’archivio all’avvio, al ritorno in primo piano, al cambio di mese mentre è aperta e dopo un ripristino. Le operazioni restano locali e atomiche. Un controllo senza modifiche non incrementa la revisione del backup.
+- Prima della prima cancellazione su un archivio storico, l’utente deve salvare una copia completa e confermare esplicitamente di averla conservata. Può rimandare e continuare a lavorare nei mesi attivi. Un ripristino storico può usare il file appena importato come copia, se l’utente conferma di conservarlo. I consolidamenti successivi sono automatici.
 
 ## 5. Home — Panoramica
 
@@ -170,7 +180,7 @@ Cinque visualizzazioni nella V1.0, realizzate con SVG locali e con valori leggib
 | Bilancio mensile | Entrate registrate meno uscite registrate per mese | Colonne divergenti, con simboli distinti per bilancio zero e mesi senza registrazioni |
 | Suddivisione delle spese | Fisse, variabili, straordinarie | Anello/barre |
 
-- Filtri temporali patrimoniali 1 mese, 3 mesi, 6 mesi, 1 anno, tutto; analisi movimenti con selezione mensile e confronto tra mesi/anni. Non inventare snapshot in giorni senza rilevazione: asse cronologico e punti reali; eventuale linea tra punti è soltanto connessione visiva.
+- Filtri patrimoniali da un mese a tutto lo storico. Il bilancio unisce riepiloghi consolidati e movimenti dettagliati, con entrate e uscite del periodo. La suddivisione delle spese permette di selezionare solo i tre mesi attivi con dettaglio disponibile. Non inventare snapshot in giorni senza rilevazione: asse cronologico e punti reali; eventuale linea tra punti è soltanto connessione visiva.
 - Il filtro di Andamento investimenti è indipendente da quello di Andamento patrimonio. Si apre su «Tutto lo storico» e usa le stesse finestre rispetto alla data dell’ultima fotografia patrimoniale. Il grafico usa le rilevazioni con investimenti, incluse quelle con valori pari a zero. Gli indicatori della situazione attuale si riferiscono all’ultima fotografia patrimoniale. La variazione del valore confronta la prima e l’ultima rilevazione di investimenti nel periodo.
 - Il menu «Periodo» del Bilancio mensile si apre su «Ultimo anno». Gli intervalli di 12, 24 e 36 mesi terminano nel mese corrente. «Tutto il periodo» parte dal primo mese registrato. «Seleziona anno» mostra un secondo menu con gli anni solari dal corrente al primo anno dello storico, anche se privi di registrazioni. La scelta dell’anno si conserva nella sessione. Il bilancio del periodo somma i valori mensili. La media conta i mesi del periodo dall’inizio dello storico, inclusi quelli senza registrazioni e il mese corrente se compreso. In assenza di mesi coperti la media non è disponibile. Il tocco o la tastiera mostrano il valore esatto del mese nel tooltip.
 - Se disponibili, per il confronto usare la fotografia alla data di riferimento o l'ultima precedente, segnalando la data effettiva; non presentare una rilevazione lontana come esattamente all'inizio del periodo.
@@ -208,7 +218,7 @@ Lo storage web su iPhone può essere eliminato per azioni dell'utente, pressione
 
 Da Impostazioni > Backup e ripristino, pulsante «Crea backup completo». File standard JSON e opzione di backup cifrato con password. Nome indicativo `Capitale_backup_YYYY-MM-DD_HHmm.json` (per cifrato usare un suffisso riconoscibile, es. `.encrypted.json`). Esportazione tramite funzionalità supportate dal browser, condivisione/salvataggio in File o iCloud Drive scelti dall'utente. Prevedere fallback download quando la condivisione di file non è disponibile. Non promettere scrittura automatica in iCloud o accesso a cartelle senza interazione.
 
-Contenuto: tutte le posizioni anche archiviate, snapshot e valori storici, movimenti, categorie anche archiviate, preferenze esportabili, versione schema/formato, data di creazione. Escludere PIN, verificatori di autenticazione, password, chiavi crittografiche, cache e stato temporaneo di sessione. Le impostazioni di sicurezza locali vanno riconfigurate dopo un ripristino su un nuovo dispositivo.
+Il backup contiene posizioni anche archiviate, fotografie e righe storiche conservate, movimenti dettagliati disponibili, riepiloghi consolidati, previsti e ricorrenze, categorie anche archiviate e impostazioni esportabili. Il file riporta formato e data di creazione. Il dettaglio eliminato rimane recuperabile soltanto dalle copie precedenti al consolidamento. Escludere PIN, verificatori di autenticazione, password, chiavi crittografiche, cache e stato temporaneo di sessione. Le impostazioni di sicurezza locali vanno riconfigurate dopo un ripristino su un nuovo dispositivo.
 
 - Backup standard: testo leggibile, avvisare della sensibilità del contenuto.
 - Backup cifrato: AES-256-GCM tramite Web Crypto, chiave derivata da password con PBKDF2-SHA-256, sale e IV casuali, parametri versionati e documentati. Dimenticando la password, il file non è recuperabile. Il database locale non è cifrato da questa opzione.
@@ -219,7 +229,7 @@ Contenuto: tutte le posizioni anche archiviate, snapshot e valori storici, movim
 
 Selezione manuale file JSON o JSON cifrato, eventuale richiesta password. Validare struttura, versioni, tipi, importi, date, ID univoci, riferimenti, integrità e compatibilità prima di toccare il database. Rifiutare file corrotti, incompatibili, password errate e dati non validi con messaggi comprensibili. Migrazioni solo per formati supportati.
 
-Presentare anteprima con data del backup, conteggi e avviso di sostituzione completa. Offrire la creazione di un backup dei dati correnti prima di procedere. Richiedere conferma esplicita. Ripristino atomico, non unione dei database. Se fallisce, conservare i dati preesistenti. Ricalcolare riepiloghi e grafici e verificare conteggi dopo l'importazione. Non ripristinare automaticamente un PIN esportato né una falsa data di ultimo backup locale.
+Presentare anteprima con data del backup, conteggi e avviso di sostituzione completa. Offrire la creazione di un backup dei dati correnti prima di procedere. Richiedere conferma esplicita. Ripristino atomico, non unione dei database. Se fallisce, conservare i dati preesistenti. Ricalcolare riepiloghi e grafici e verificare conteggi dopo l'importazione. Il PIN locale resta separato. Dopo il ripristino Capitale verifica il consolidamento. Le copie precedenti al formato 3 richiedono la conferma di sicurezza prima di eliminare dettaglio; i riepiloghi già presenti rimangono validi e di sola lettura.
 
 ### 8.4 CSV e cancellazione
 
@@ -231,7 +241,7 @@ Impostazioni > Cancella tutti i dati: azione chiaramente distruttiva, conferma e
 
 In **Impostazioni → Backup e ripristino → Backup automatico**, ciascuna installazione può configurare una destinazione webhook HTTPS e una password di cifratura. La funzione è disattivata all’installazione. L’URL è consultabile solo su richiesta. Il primo invio verso una nuova destinazione e il primo invio successivo a un ripristino richiedono conferma. Un archivio appena inizializzato o svuotato con la cancellazione completa non viene inviato automaticamente.
 
-Ogni modifica funzionale effettiva e confermata al patrimonio, alle fotografie, ai movimenti registrati o previsti, alle ricorrenze o alle categorie rende il backup da aggiornare. Preferenze dell’interfaccia, PIN, letture e metadati tecnici non attivano l’invio. Una stessa operazione atomica produce una sola revisione. Il POST contiene il backup cifrato completo già supportato dal ripristino manuale. Credenziali e stato locale del webhook sono esclusi dagli export.
+Ogni modifica effettiva a patrimonio, fotografie, movimenti, ricorrenze, categorie o riepiloghi mensili rende il backup da aggiornare. L’intero consolidamento incrementa la revisione una volta, al commit. Preferenze dell’interfaccia, PIN, letture e metadati tecnici non attivano l’invio. Una stessa operazione atomica produce una sola revisione. Il POST contiene il backup cifrato completo già supportato dal ripristino manuale. Credenziali e stato locale del webhook sono esclusi dagli export.
 
 Le modifiche restano in IndexedDB quando la destinazione è indisponibile. Alla riapertura, al ritorno in primo piano e quando torna la connessione, l’app riprova rispettando i tempi di attesa. Una risposta HTTP 2xx aggiorna «Ultimo invio accettato». La conservazione del file è responsabilità del destinatario. L’invio richiede che la PWA sia aperta. Per configurazione, formato e stati, vedi [Backup automatico tramite webhook](docs/automatic-webhook-backup.md).
 
@@ -262,8 +272,9 @@ La struttura seguente traduce i requisiti in un modello iniziale; Codex può ada
 | `snapshots` | id, effectiveDate, createdAt, valori delle posizioni (o relazione atomica a snapshot items) |
 | `snapshotItems` (se separato) | snapshotId, positionId, type/name storici, valueCents, investedCapitalCents?, depositType?, valuedOn |
 | `movements` | id, kind, amountCents, categoryId, expenseType? (solo uscite), date, description?, createdAt, updatedAt |
+| `monthlySummaries` (schema 3) | id `YYYY-MM`, incomeCents e expenseCents se il mese aveva movimenti |
 | `plannedMovements` | id, kind, amountCents, categoryId, expenseType?, date, description?, recurringTemplateId?, createdAt, updatedAt |
-| `recurringPlannedMovements` | id, kind, amountCents, categoryId, expenseType?, dayOfMonth, description?, active, startsOn, createdAt, updatedAt |
+| `recurringPlannedMovements` | id, kind, amountCents, categoryId, expenseType?, dayOfMonth, description?, active, startsOn, lastGeneratedMonth?, createdAt, updatedAt |
 | `categories` | id, kind, expenseType?, name, archived |
 | `settings` | preferenze UI, metadati di backup locale, impostazioni applicative |
 | `security` | metadati PIN locali, non esportabili |

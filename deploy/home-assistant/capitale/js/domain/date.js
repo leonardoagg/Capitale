@@ -12,6 +12,17 @@ export function todayCivilDate(now = new Date()) {
   return offsetDate.toISOString().slice(0, 10);
 }
 
+export function shiftMonth(month, offset) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const index = year * 12 + monthNumber - 1 + offset;
+  return `${String(Math.floor(index / 12)).padStart(4, "0")}-${String(index % 12 + 1).padStart(2, "0")}`;
+}
+
+export function lastCivilDateOfMonth(month) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return `${month}-${new Date(year, monthNumber, 0).getDate()}`;
+}
+
 export function defaultCivilDateForMonth(month, now = new Date()) {
   if (typeof month !== "string" || !/^\d{4}-\d{2}$/.test(month)) throw new TypeError("Mese non valido");
   const [year, monthNumber] = month.split("-").map(Number);

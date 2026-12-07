@@ -7,6 +7,5 @@ try {
   const database = await CapitaleDatabase.open({ databaseName: DEMO_DATABASE_NAME });
   await seedDemoData(database);
   renderShell(root, { database, demo: true });
-  window.addEventListener("pagehide", () => database.close(), { once: true });
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+  window.addEventListener("pagehide", (event) => { if (!event.persisted) database.close(); });
 } catch (error) { renderFatalError(root, error); }

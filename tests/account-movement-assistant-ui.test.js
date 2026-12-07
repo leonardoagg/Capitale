@@ -3,17 +3,19 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { setTimeout as pause } from "node:timers/promises";
 import { IDBFactory } from "fake-indexeddb";
+import "fake-indexeddb/auto";
 import { JSDOM } from "jsdom";
 import { CapitaleDatabase } from "../js/db/database.js";
 import { STORE } from "../js/db/schema.js";
 import { ASSISTANT_SETTING } from "../js/domain/account-movement-assistant.js";
-import { todayCivilDate } from "../js/domain/date.js";
+import { shiftMonth, todayCivilDate } from "../js/domain/date.js";
 import { renderShell } from "../js/ui/shell.js";
 
 const checking = { id: "bank", name: "Conto sintetico", type: "checking", status: "active", currentValueCents: 2_000 };
 const cash = { ...checking, id: "cash", name: "Contanti sintetici", type: "cash", currentValueCents: 7_000 };
 const deposit = { ...checking, id: "deposit", name: "Deposito sintetico", type: "deposit", depositType: "locked" };
 const expense = { id: "uscita", kind: "expense", amountCents: 3_000, categoryId: "expense-variable-groceries", expenseType: "variable", date: todayCivilDate() };
+const priorDate = `${shiftMonth(todayCivilDate().slice(0, 7), -1)}-09`;
 
 async function waitFor(check) {
   for (let attempt = 0; attempt < 200; attempt++) {
@@ -129,7 +131,7 @@ for (const account of [checking, cash]) {
       const quick = ui.find("form", ui.dialog());
       assert.equal(quick.querySelector('[name="kind"], [name="amount"]'), null);
       assert.equal(ui.field("date", quick).value, todayCivilDate());
-      ui.fill("date", "2026-03-09", quick);
+      ui.fill("date", priorDate, quick);
       ui.fill("description", "Movimento sintetico", quick);
       if (!income) ui.fill("expenseType", "extraordinary", quick);
       const categoryId = income ? "income-refund" : "expense-extra-car";
@@ -144,7 +146,7 @@ for (const account of [checking, cash]) {
       assert.deepEqual(movement, {
         kind: income ? "income" : "expense",
         amountCents: Math.abs(delta),
-        date: "2026-03-09",
+        date: priorDate,
         description: "Movimento sintetico",
         categoryId,
         ...(income ? {} : { expenseType: "extraordinary" })
@@ -289,7 +291,7 @@ test("nuova uscita: solo conti compatibili, anteprima negativa, un solo salvatag
 
 test("anteprima aggiornata e riconferma, conto scomparso ed errore patrimoniale mantengono il movimento", async (t) => {
   const ui = await setup(t);
-  const original = ui.beginMovement({ kind: "income", amount: "5", date: "2026-03-09" });
+  const original = ui.beginMovement({ kind: "income", amount: "5", date: priorDate });
   await ui.finish(original);
   assert.match(ui.dialog().textContent, /entrata.*5,00/);
   const form = await ui.selectAccount(cash.id);
@@ -314,7 +316,7 @@ test("anteprima aggiornata e riconferma, conto scomparso ed errore patrimoniale 
   await ui.finish(form);
   ui.noProposal();
   assert.equal((await ui.db.get(STORE.positions, checking.id)).currentValueCents, 2_500);
-  assert.equal((await ui.db.getAll(STORE.movements))[0].date, "2026-03-09");
+  assert.equal((await ui.db.getAll(STORE.movements))[0].date, priorDate);
   assert.deepEqual((await ui.db.getAll(STORE.snapshots)).map(({ effectiveDate }) => effectiveDate), [todayCivilDate()]);
 });
 

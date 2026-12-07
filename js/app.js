@@ -10,7 +10,7 @@ try {
   try { channel = new BroadcastChannel("capitale:webhook-backup"); }
   catch { /* Il lock e le revisioni restano condivisi attraverso il browser. */ }
   const webhookBackup = new WebhookBackup(database, { channel });
-  const ready = renderShell(root, { database, webhookBackup });
+  const ready = renderShell(root, { database, webhookBackup, channel });
   void ready.then((initialized) => { if (initialized) return webhookBackup.start(); });
 
   window.addEventListener("online", () => void wakeAfterInitialization());
@@ -27,7 +27,6 @@ try {
   async function wakeAfterInitialization() {
     if (await ready) await webhookBackup.wake();
   }
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
 } catch (error) {
   renderFatalError(root, error);
 }

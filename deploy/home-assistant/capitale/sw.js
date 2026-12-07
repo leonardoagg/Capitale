@@ -1,4 +1,4 @@
-const CACHE_NAME = "capitale-shell-v64";
+const CACHE_NAME = "capitale-shell-v65";
 const APP_SHELL = [
   "./index.html",
   "./demo.html",
@@ -17,6 +17,7 @@ const APP_SHELL = [
   "./css/chart.css",
   "./css/storage.css",
   "./js/app.js",
+  "./js/pwa-start.js?v=65",
   "./js/demo-app.js",
   "./js/demo/fixture.js",
   "./js/db/database.js",
@@ -26,6 +27,7 @@ const APP_SHELL = [
   "./js/domain/date.js",
   "./js/domain/validation.js",
   "./js/domain/movements.js",
+  "./js/domain/monthly-consolidation.js",
   "./js/domain/wealth.js",
   "./js/domain/account-movement-assistant.js",
   "./js/backup/backup.js",
@@ -49,8 +51,11 @@ self.addEventListener("install", (event) => {
     const cache = await caches.open(CACHE_NAME);
     const requests = APP_SHELL.map((path) => new Request(new URL(path, self.registration.scope), { cache: "reload" }));
     await cache.addAll(requests);
-    await self.skipWaiting();
   })());
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "shell-version") event.ports[0]?.postMessage(CACHE_NAME);
 });
 
 self.addEventListener("activate", (event) => {
@@ -69,16 +74,9 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(event.request);
+    const isStartUrl = event.request.mode === "navigate" && url.pathname === new URL(self.registration.scope).pathname;
+    const cached = await cache.match(isStartUrl ? "./index.html" : event.request);
     if (cached) return cached;
-    try {
-      return await fetch(event.request);
-    } catch (error) {
-      if (event.request.mode === "navigate" && url.pathname === new URL(self.registration.scope).pathname) {
-        const index = await cache.match("./index.html");
-        if (index) return index;
-      }
-      throw error;
-    }
+    return fetch(event.request);
   })());
 });
