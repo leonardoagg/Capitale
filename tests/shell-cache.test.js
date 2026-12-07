@@ -7,6 +7,7 @@ test("la shell offline serve la demo e le risorse grafiche dal proprio sottoperc
   const script = await readFile(new URL("../sw.js", import.meta.url), "utf8");
   const handlers = new Map();
   const assets = new Set();
+  let cacheName;
   const scope = "https://example.test/capitale/";
   const self = {
     registration: { scope }, location: new URL(scope),
@@ -26,7 +27,8 @@ test("la shell offline serve la demo e le risorse grafiche dal proprio sottoperc
       return assets.has(url) ? url : undefined;
     }
   };
-  vm.runInNewContext(script, { self, URL, Request, caches: { open: async () => cache }, fetch: async () => { throw Error("offline"); } });
+  const caches = { open: async (name) => { cacheName = name; return cache; } };
+  vm.runInNewContext(script, { self, URL, Request, caches, fetch: async () => { throw Error("offline"); } });
   let installation;
   handlers.get("install")({ waitUntil: (promise) => { installation = promise; } });
   await installation;
@@ -35,7 +37,17 @@ test("la shell offline serve la demo e le risorse grafiche dal proprio sottoperc
     handlers.get("fetch")({ request: { url, method: "GET", mode }, respondWith: (promise) => { response = promise; } });
     return response;
   }
-  for (const path of ["demo.html", "index.html", "css/dashboard.css", "css/sections.css", "assets/rosette.svg", "js/ui/graphics.js", "js/backup/webhook.js", "js/db/protected-data.js", "js/ui/webhook-panel.js", "js/pwa-start.js?v=65", "js/domain/monthly-consolidation.js"]) {
+  const revision = cacheName?.match(/^capitale-shell-v(\d+)$/)?.[1];
+  assert.ok(revision);
+  const entrypoint = `js/pwa-start.js?v=${revision}`;
+  for (const path of ["index.html", "demo.html"]) {
+    const html = await readFile(new URL(`../${path}`, import.meta.url), "utf8");
+    assert.ok(html.includes(`src="./${entrypoint}"`), path);
+  }
+  const startup = await readFile(new URL("../js/pwa-start.js", import.meta.url), "utf8");
+  assert.ok(startup.includes(`const version = "${cacheName}";`));
+
+  for (const path of ["demo.html", "index.html", "css/dashboard.css", "css/sections.css", "assets/rosette.svg", "js/ui/graphics.js", "js/backup/webhook.js", "js/db/protected-data.js", "js/ui/webhook-panel.js", "js/app-version.js", entrypoint, "js/domain/monthly-consolidation.js"]) {
     assert.equal(await offline(scope + path), scope + path);
   }
   assert.equal(await offline(scope), scope + "index.html");
@@ -45,7 +57,7 @@ test("la shell offline serve la demo e le risorse grafiche dal proprio sottoperc
 
 test("il pacchetto Home Assistant include gli stessi filtri e la stessa shell offline", async () => {
   const bundle = new URL("../deploy/home-assistant/capitale/", import.meta.url);
-  for (const path of ["demo.html", "index.html", "css/chart.css", "js/domain/movements.js", "js/domain/wealth.js", "js/domain/monthly-consolidation.js", "js/pwa-start.js", "js/ui/shell.js", "sw.js"]) {
+  for (const path of ["demo.html", "index.html", "css/chart.css", "css/sections.css", "js/app-version.js", "js/domain/movements.js", "js/domain/wealth.js", "js/domain/monthly-consolidation.js", "js/pwa-start.js", "js/ui/shell.js", "sw.js"]) {
     const [source, deployed] = await Promise.all([
       readFile(new URL("../" + path, import.meta.url)),
       readFile(new URL(path, bundle))

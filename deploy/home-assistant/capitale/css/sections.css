@@ -152,6 +152,7 @@
 .preference-link { min-height: 70px; }
 .preferences .storage-protection-row { margin: 0; }
 .erase-entry { justify-self: start; min-height: 44px; }
+.settings-version { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .8125rem; text-align: center; }
 @media (max-width: 500px) {
   .screen-movements .section-heading .month-selector { width: 100%; }
   .movement-ledger .registered-row-actions, .movement-ledger .planned-row-actions { grid-template-columns: 1fr auto; justify-items: end; gap: 4px; }

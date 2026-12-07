@@ -15,6 +15,7 @@ import { decryptBackup, encryptBackup } from "../backup/crypto.js";
 import { movementsCsv, plannedMovementsCsv, positionsCsv } from "../backup/csv.js";
 import { createPinRecord, verifyPin } from "../security/pin.js";
 import { getStorageProtectionStatus, requestStorageProtection, STORAGE_PROTECTION_STATUS } from "../storage/persistence.js";
+import { APP_VERSION } from "../app-version.js";
 
 const WEALTH_RANGE_OPTIONS = [["1m", "Ultimo mese"], ["3m", "Ultimi 3 mesi"], ["6m", "Ultimi 6 mesi"], ["1y", "Ultimo anno"], ["all", "Tutto lo storico"]];
 const NAV_ITEMS = [["home", "Home"], ["wealth", "Patrimonio"], ["movements", "Movimenti"], ["analysis", "Analisi"]];
@@ -1255,7 +1256,7 @@ function settingsView(state, render) {
   section.append(storageProtectionRow(state, render));
   const erase = button("Cancella tutti i dati", "Cancella tutti i dati", "delete-button erase-entry");
   erase.addEventListener("click", () => { state.erasePanel = true; state.eraseConfirmed = false; render(); });
-  section.append(erase);
+  section.append(erase, element("p", "settings-version", `Versione ${APP_VERSION}`));
   if (state.categoriesPanel) section.append(modal("Categorie", categoriesPanel(state, render), () => { state.categoriesPanel = false; render(); }));
   if (state.recurringPlannedPanel) section.append(modal("Movimenti previsti ricorrenti", recurringPlannedPanel(state, render), () => { state.recurringPlannedPanel = false; state.editingRecurringTemplateId = null; render(); }));
   if (state.backupPanel) section.append(modal("Backup e ripristino", backupPanel(state, render), () => { state.backupPanel = false; state.pendingRestore = null; render(); }));

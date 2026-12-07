@@ -29,6 +29,8 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [x] Gestire safe area, scroll, tastiera, contrasto, focus, reduced-motion e target tattili. — Verifica su Safari/iPhone reale pendente.
 - [x] Verificare layout su viewport mobile rappresentative e desktop. — 2026-12-02: cinque schermate controllate a 320, 390 e 1280 px senza overflow orizzontale. Ridisegnate anche Patrimonio, Movimenti, Analisi e Impostazioni. Percorsi provati in `docs/m2-interface.md`.
 
+- [x] Mostrare la versione dell’app in fondo alle Impostazioni anche offline. — 2026-12-07: verificata in Chromium a 320, 390 e 1280 px e in WebKit a 390 px. In Chromium verificati anche l’aggiornamento della cache da v65 a v66, la conservazione di un dato sintetico e la versione della demo offline. Collaudo su iPhone reale pendente.
+
 **Gate:** tutte le schermate raggiungibili, navigazione coerente, niente overflow orizzontale o controlli essenziali coperti. Nessun pulsante presentato come funzionante quando non lo è ancora.
 
 ## M3 — Patrimonio e investimenti
@@ -144,7 +146,7 @@ La revisione dei filtri del 2026-12-02 è verificata con `node --test` e Chrome 
 | Avviare dalla propria icona in modalità standalone e verificare safe area | Da testare |
 | Creare posizioni e movimenti sintetici; chiudere/riaprire la PWA e verificare persistenza | Da testare |
 | Dopo cache pronta, attivare modalità aereo; consultare, modificare, salvare e riaprire | Da testare |
-| Tornare online e aggiornare l'app mantenendo dati e storico | Da testare |
+| Tornare online, aggiornare l'app mantenendo dati e storico e verificare la nuova versione in fondo alle Impostazioni | Da testare |
 | Salvare backup standard e cifrato in File/iCloud Drive; controllare presenza effettiva | Da testare |
 | Ripristinare su istanza vuota o dispositivo di test; confrontare record e totali | Da testare |
 | Provare file corrotto/password errata senza perdita dei dati di test | Da testare |

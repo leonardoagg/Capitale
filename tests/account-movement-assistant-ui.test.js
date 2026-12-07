@@ -10,6 +10,7 @@ import { STORE } from "../js/db/schema.js";
 import { ASSISTANT_SETTING } from "../js/domain/account-movement-assistant.js";
 import { shiftMonth, todayCivilDate } from "../js/domain/date.js";
 import { renderShell } from "../js/ui/shell.js";
+import { APP_VERSION } from "../js/app-version.js";
 
 const checking = { id: "bank", name: "Conto sintetico", type: "checking", status: "active", currentValueCents: 2_000 };
 const cash = { ...checking, id: "cash", name: "Contanti sintetici", type: "cash", currentValueCents: 7_000 };
@@ -481,6 +482,13 @@ test("previsti e ricorrenze restano separati, la conversione esplicita propone i
   ui.noProposal();
   assert.equal((await ui.db.getAll(STORE.plannedMovements))[0].amountCents, 4_500);
   assert.equal((await ui.db.getAll(STORE.movements)).length, 1);
+});
+
+test("in fondo alle Impostazioni appare la versione dell’app", async (t) => {
+  const ui = await setup(t, { positions: [] });
+  ui.click("Apri impostazioni");
+  const footer = ui.find(".preferences > :last-child");
+  assert.equal(footer.textContent, `Versione ${APP_VERSION}`);
 });
 
 test("disattivazione e riattivazione persistenti senza variazioni finanziarie", async (t) => {
