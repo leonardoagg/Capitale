@@ -1,5 +1,12 @@
 # Registro delle modifiche di Capitale
 
+## [1.1.0] - 2026-12-16
+
+- **Patrimonio e Movimenti.** Pannello di modifica dedicato per posizioni, registrati e previsti, con conferma prima di scartare modifiche e ritorno alla riga di origine.
+- **Analisi.** Il Bilancio mensile mostra gli importi sotto i mesi del grafico. La nuova tabella riporta il totale e il dettaglio mensile o annuale del periodo scelto.
+- **Navigazione.** L’ingranaggio rimane in alto nelle quattro sezioni. La freccia delle Impostazioni riporta alla sezione di provenienza con i filtri selezionati.
+- Cache offline v68. Schema IndexedDB e formato dei dati del backup invariati alla versione 3.
+
 ## [1.0.2] - 2026-12-07
 
 - **Movimenti.** I tre puntini di Previsti e Registrati aprono un pannello dal basso. Le azioni, inclusa l’eliminazione con conferma, sono raggiungibili anche sull’ultima riga.

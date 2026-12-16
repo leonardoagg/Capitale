@@ -13,9 +13,17 @@
 }
 .app {
   max-width: 1160px;
-  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(108px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: 0 max(16px, env(safe-area-inset-right)) calc(108px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+main :is(button, input, select):not(.modal-overlay *) {
+  scroll-margin-block: calc(80px + env(safe-area-inset-top)) calc(94px + env(safe-area-inset-bottom));
 }
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--bg);
+  padding-top: max(10px, env(safe-area-inset-top));
   height: auto;
   min-height: 54px;
   padding-bottom: 12px;
@@ -222,8 +230,7 @@
   .app { padding-inline: max(26px, env(safe-area-inset-left)); }
 }
 @media (min-width: 800px) {
-  .app { padding-top: 20px; }
-  .topbar { margin-bottom: 24px; }
+  .topbar { padding-top: max(20px, env(safe-area-inset-top)); margin-bottom: 24px; }
   .screen-home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
   .home-intro, .wealth-overview, .backup-reminder { grid-column: 1 / -1; }
   .wealth-overview { grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); }

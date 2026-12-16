@@ -28,7 +28,9 @@ Capitale è una PWA locale per la gestione personale di patrimonio e movimenti m
 
 - Panoramica di patrimonio, liquidità, investimenti e movimenti del mese.
 - Patrimonio previsto a fine mese, calcolato esclusivamente dal netto dei movimenti previsti.
-- Cinque grafici SVG locali: andamento e distribuzione patrimonio, andamento investimenti, entrate/uscite mensili e suddivisione delle spese.
+- Cinque grafici SVG locali: andamento e distribuzione patrimonio, andamento investimenti, bilancio mensile e suddivisione delle spese.
+- In **Analisi → Movimenti** scegli **Grafico** o **Tabella**. La tabella mostra il totale e il dettaglio per mese fino a 12 mesi, per anno oltre i 12 mesi. Un trattino indica un periodo privo di registrazioni.
+- L’ingranaggio rimane visibile durante lo scorrimento nelle quattro sezioni. Per modificare un conto o un movimento usa il pannello dedicato. Le azioni per archiviare o cancellare una posizione si trovano in **Altre azioni**.
 - Nessuna dipendenza runtime da Chart.js, CDN o font remoti.
 
 ### Privacy, backup e sicurezza

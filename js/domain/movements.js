@@ -76,6 +76,21 @@ export function calculateMonthlyBalancePeriod(history, period, currentMonth) {
   return { months, incomeCents, expenseCents, totalCents, averageCents };
 }
 
+// Raggruppa solo i mesi già inclusi dal filtro, anche per gli anni incompleti.
+export function annualBalances(months) {
+  const rows = [];
+  for (const { month, balanceCents } of months) {
+    const year = month.slice(0, 4);
+    if (rows.at(-1)?.year !== year) {
+      rows.push({ year, start: month, end: month, balanceCents: null });
+    }
+    const row = rows.at(-1);
+    row.end = month;
+    if (balanceCents !== null) row.balanceCents = sumCents([row.balanceCents ?? 0, balanceCents]);
+  }
+  return rows;
+}
+
 export function calculatePlannedMonthlySummary(movements, month) {
   const summary = calculateMonthlySummary(movements, month);
   return { incomeCents: summary.incomeCents, expenseCents: summary.expenseCents, netCents: summary.balanceCents, movements: summary.movements };

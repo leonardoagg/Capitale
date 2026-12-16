@@ -133,7 +133,6 @@
 .movement-ledger .metric-detail { margin: 4px 0 0; }
 .movement-ledger .position-value.positive { color: var(--gain); }
 .movement-ledger .position-value.negative { color: var(--loss); }
-.movement-ledger .position-form { margin: 5px 10px 12px; }
 .analysis-choice { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-weight: 650; cursor: pointer; }
 .analysis-choice .ui-icon { width: 17px; }
 .analysis-layout .chart-card { min-width: 0; padding: 16px; }
@@ -184,3 +183,13 @@
 .expense-share { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-top: 12px; font-size: .85rem; }
 .expense-share strong { font-weight: 600; font-variant-numeric: tabular-nums; }
 .expense-share svg { width: 100%; height: 6px; margin: 0; border-radius: 4px; }
+
+.balance-card .balance-filters select, .edit-fields select.field-input {
+  appearance: none;
+  min-height: 44px;
+  padding-right: 28px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: right 15px center, right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}

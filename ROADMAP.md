@@ -24,7 +24,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 **Obiettivo:** app coerente con lo stile Dark finanziario e utilizzabile su schermi iPhone.
 
 - [x] Implementare design token, tipografia, card, pulsanti, moduli, icone e stati vuoti/errori. — Dark finanziario, controlli tattili e stati espliciti.
-- [x] Navigazione Home / Patrimonio / Movimenti / Analisi, Impostazioni dalla Home. — Verificata in browser locale il 2026-11-27.
+- [x] Navigazione Home / Patrimonio / Movimenti / Analisi, Impostazioni da tutte e quattro le sezioni e ritorno alla pagina di origine. — Verifica in Chrome e WebKit il 2026-12-16.
 - [x] Predisporre layout dei cinque contesti senza mostrare dati fittizi in produzione.
 - [x] Gestire safe area, scroll, tastiera, contrasto, focus, reduced-motion e target tattili. — Verifica su Safari/iPhone reale pendente.
 - [x] Verificare layout su viewport mobile rappresentative e desktop. — 2026-12-02: cinque schermate controllate a 320, 390 e 1280 px senza overflow orizzontale. Ridisegnate anche Patrimonio, Movimenti, Analisi e Impostazioni. Percorsi provati in `docs/m2-interface.md`.
@@ -37,7 +37,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 
 **Obiettivo:** aggiornare più posizioni in pochi passaggi, mantenere lo storico e calcolare correttamente valori e plus/minusvalenze.
 
-- [x] Creazione/modifica/archiviazione di conti correnti, conti deposito, ETF, obbligazioni e contanti. — Inserimento, modifica inline, archiviazione e cancellazione; l'archivio non contribuisce ai totali correnti.
+- [x] Creazione/modifica/archiviazione di conti correnti, conti deposito, ETF, obbligazioni e contanti. — Inserimento, modifica in pannello dedicato, archiviazione e cancellazione; l'archivio non contribuisce ai totali correnti.
 - [x] Gruppi e schede singoli strumenti; campi specifici e facoltativi. — Posizioni raggruppate per tipo, scheda dettaglio e campi informativi validati il 2026-11-29.
 - [x] Aggiornamento massivo, totale in anteprima, conferma e snapshot atomico completo. — Valori precompilati, anteprima totale e sostituzione atomica della fotografia del giorno.
 - [x] Storico, correzione/eliminazione snapshot e conservazione dati delle posizioni archiviate. — Storico consultabile; correzione atomica e rimozione esplicita documentate e coperte da test automatici il 2026-11-29.
@@ -51,7 +51,7 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 **Obiettivo:** inserimento manuale rapido di entrate/uscite, consultazione mese per mese.
 
 - [x] Modulo Nuovo movimento: tipo, importo, tipologia spesa, categoria, data, descrizione facoltativa. — La data iniziale appartiene sempre al mese selezionato, così il record appena salvato aggiorna l'elenco e i KPI in vista.
-- [x] Elenco con filtri, modifica ed eliminazione; prevenzione doppio invio. — Consultazione per mese, modifica inline, conferma prima della cancellazione e pulsante disabilitato durante il salvataggio.
+- [x] Elenco con filtri, modifica ed eliminazione; prevenzione doppio invio. — Consultazione per mese, modifica in pannello dedicato, conferma prima della cancellazione e pulsante disabilitato durante il salvataggio.
 - [x] Categorie personalizzabili, archiviazione senza perdere lo storico.
 - [x] Selettore mese, totali registrati, bilancio, ripartizione fisse/variabili/straordinarie.
 - [x] Test: confini mese/anno, date locali, modifica importo/data, eliminazione, categorie archiviate, mesi vuoti, importi non validi e indipendenza dal patrimonio. — 34 test automatici superati il 2026-11-29.
@@ -100,6 +100,8 @@ Leggere `AGENTS.md` e `SPECIFICATIONS.md` prima di ogni sessione. Lavorare in or
 - [ ] Verificare coerenza tra calcoli e viste; evitare grafici ingannevoli per saldi negativi, un solo snapshot e totali zero.
 - [x] Implementare oscuramento importi su tutte le viste, inclusi grafici e tooltip. — Il Bilancio mensile nasconde anche asse, colonne e tooltip in modalità riservata.
 - [ ] Testare aggiornamento dei grafici dopo modifiche, filtri, archiviazione, cambio mese e reload.
+
+- [x] Bilancio mensile in grafico con cifre complete e tabella per mese o anno, filtri condivisi, totale e oscuramento. — 2026-12-16, verifiche automatiche e in browser con dati sintetici. Chrome a 320, 390 e 1280 px e WebKit a 320 e 390 px, inclusi i pannelli di modifica dei punti M3, M4 e M4P. Riapertura offline in Chrome a 390 px. [Procedura da ripetere su iPhone](docs/m2-interface.md#prova-da-ripetere-su-iphone).
 
 Il Bilancio mensile è stato verificato il 2026-12-02 con `node --test` e Chrome a 320, 390 e 1280 px. La prova copre filtro annuale e pluriennale, cambio anno, tooltip al tocco, oscuramento, stato vuoto e riapertura offline della demo dal bundle statico. Per il collaudo su iPhone reale, aprire la demo via HTTPS, provare il filtro annuale e «Ultimi 2 anni», scorrere tra dicembre e gennaio e ripetere il cambio filtro dopo la riapertura offline.
 

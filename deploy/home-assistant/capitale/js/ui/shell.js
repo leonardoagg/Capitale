@@ -1,5 +1,5 @@
 import { icon, svgNode, timelineAxis, wealthPlotPoints } from "./graphics.js";
-import { actionSheet, button, element, modal } from "./components.js";
+import { actionSheet, button, editSheet, element, fitEditSheet, modal } from "./components.js";
 import { assistantDialog, assistantPreference, proposeBalanceForNewMovement, proposeMovementForBalanceEdit } from "./account-movement-assistant.js";
 import { webhookPanel } from "./webhook-panel.js";
 import { PLANNED_BEFORE_KEY, STORE } from "../db/schema.js";
@@ -9,7 +9,7 @@ import { formatEuro, formatEuroInput, parseEuroToCents } from "../domain/money.j
 import { assertMovement, assertPlannedMovement, assertPosition, assertRecurringPlannedMovement } from "../domain/validation.js";
 import { matchesMovementCategory } from "../domain/account-movement-assistant.js";
 import { calculateInvestmentAnalysis, calculateWealthAllocation, calculateWealthHistory, calculateWealthSummary, calculateWealthVariation, compareSnapshots, filterWealthHistory, latestSnapshotForDate, snapshotItemsFor, WEALTH_TYPE_LABELS } from "../domain/wealth.js";
-import { calculateMonthlyBalancePeriod, calculateMonthlyHistory, calculateMonthlyProjection, calculateMonthlySummary, calculatePlannedMonthlySummary, monthlyBalanceYears } from "../domain/movements.js";
+import { annualBalances, calculateMonthlyBalancePeriod, calculateMonthlyHistory, calculateMonthlyProjection, calculateMonthlySummary, calculatePlannedMonthlySummary, monthlyBalanceYears } from "../domain/movements.js";
 import { createBackup, createConsolidationBackup, restoreBackup, restoreNeedsSafetyCopy, validateBackup } from "../backup/backup.js";
 import { decryptBackup, encryptBackup } from "../backup/crypto.js";
 import { movementsCsv, plannedMovementsCsv, positionsCsv } from "../backup/csv.js";
@@ -23,22 +23,38 @@ const RETENTION_NOTICE = "Il dettaglio dei movimenti resterà disponibile per il
 
 export function renderShell(root, { database, demo = false, webhookBackup, channel, now = () => new Date() }) {
   if (!database) return renderFatalError(root, new Error("Non è possibile inizializzare l’archivio locale su questo dispositivo."));
-  const state = { demo, current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], plannedMovements: [], recurringPlannedMovements: [], categories: [], viewingPositionId: null, editingPositionId: null, editingMovementId: null, editingPlannedMovementId: null, editingRecurringTemplateId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, addingPlannedMovement: false, movementsTab: "registered", analysisSection: "wealth", balancePeriod: "last1", balanceYear: null, investmentRange: "all", bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, recurringPlannedPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", storageProtection: null, database, webhookBackup };
+  const state = { demo, current: "home", amountsHidden: false, positions: [], snapshots: [], snapshotItems: [], movements: [], plannedMovements: [], recurringPlannedMovements: [], categories: [], viewingPositionId: null, editingRecurringTemplateId: null, editingSnapshotId: null, addingPosition: false, addingMovement: false, addingPlannedMovement: false, movementsTab: "registered", analysisSection: "wealth", balanceView: "chart", balancePeriod: "last1", balanceYear: null, investmentRange: "all", bulkWealthUpdate: false, historyPanel: false, categoriesPanel: false, recurringPlannedPanel: false, backupPanel: false, erasePanel: false, eraseConfirmed: false, pendingRestore: null, pinPanel: false, pinRecord: null, locked: false, ready: false, selectedMonth: todayCivilDate().slice(0, 7), wealthRange: "all", homeWealthRange: "all", storageProtection: null, database, webhookBackup };
   state.assistant = null;
   state.now = now;
   state.monthWindow = monthlyWindow(now());
   state.selectedMonth = state.monthWindow.currentMonth;
   state.monthlySummaries = new Map();
   state.maintenance = {};
+  let editOrigin;
+  let stopFitting;
+  state.openEditor = (title, form, id) => {
+    editOrigin = { id, scroll: window.scrollY };
+    const dialog = editSheet(title, form, render);
+    root.querySelector(".app").append(dialog);
+    dialog.showModal();
+    stopFitting = fitEditSheet(dialog);
+  };
   const render = () => {
+    stopFitting?.();
+    stopFitting = null;
     state.unsubscribeWebhookPanel?.();
     state.unsubscribeWebhookPanel = null;
-    const previousDialog = root.querySelector(".assistant-dialog[open]");
+    const previousDialog = root.querySelector(".assistant-dialog[open], .edit-sheet[open]");
     previousDialog?.close();
     root.replaceChildren(createApp(state, render));
     const dialog = root.querySelector(".assistant-dialog");
     if (dialog) {
       dialog.showModal();
+    } else if (editOrigin && !state.locked) {
+      const trigger = [...root.querySelectorAll("[data-edit-id]")].find((item) => item.dataset.editId === editOrigin.id);
+      window.scrollTo(0, editOrigin.scroll);
+      (trigger ?? root.querySelector(".nav-item.is-active"))?.focus({ preventScroll: true });
+      editOrigin = null;
     } else if (previousDialog && !state.locked) {
       const heading = root.querySelector("main h1");
       if (heading) {
@@ -110,6 +126,7 @@ export function renderShell(root, { database, demo = false, webhookBackup, chann
     window.clearTimeout(monthTimer);
     if (!state.pinRecord) return;
     state.locked = true;
+    editOrigin = null;
     state.assistant = null;
     render();
   });
@@ -135,7 +152,7 @@ function createApp(state, render) {
   app.append(createHeader(state, render), content, createNavigation(state, render));
   if (state.assistant && !content.querySelector(".modal-overlay")) {
     app.append(assistantDialog(state, render, {
-      quickMovementForm: (assistant, dismiss) => movementForm(state, render, null, { assistant, dismiss }),
+      quickMovementForm: (assistant, dismiss) => movementForm(state, null, { assistant, dismiss }),
       createId
     }));
   }
@@ -143,6 +160,14 @@ function createApp(state, render) {
 }
 
 function lockView(state, render) { const section = element("section", "empty-state"); const form = element("form", "position-form"); const pin = inputField("PIN", "unlock-pin", "password", "Inserisci il PIN"); pin.input.inputMode = "numeric"; const error = element("p", "form-error"); const submit = button("Sblocca", "Sblocca Capitale", "primary-button"); submit.type = "submit"; form.append(element("h1", "page-title", "Capitale bloccata"), element("p", "empty-copy", "Inserisci il PIN locale per continuare."), pin.wrapper, error, submit); form.addEventListener("submit", async (event) => { event.preventDefault(); if (await verifyPin(pin.input.value, state.pinRecord)) { state.locked = false; render(); } else error.textContent = "PIN non corretto."; }); section.append(form); return section; }
+
+function openSettings(state, render) {
+  state.settingsOrigin = { page: state.current, scroll: window.scrollY };
+  state.current = "settings";
+  render();
+  window.scrollTo(0, 0);
+  document.querySelector(".topbar-actions button")?.focus({ preventScroll: true });
+}
 
 function createHeader(state, render) {
   const header = element("header", "topbar");
@@ -158,17 +183,21 @@ function createHeader(state, render) {
     privacy.append(icon(state.amountsHidden ? "eyeOff" : "eye"));
     privacy.addEventListener("click", () => { state.amountsHidden = !state.amountsHidden; render(); });
     actions.append(privacy);
-  }
-  if (state.current === "home") {
     const settings = button("", "Apri impostazioni", "icon-button");
     settings.append(icon("settings"));
-    settings.addEventListener("click", () => { state.current = "settings"; render(); });
+    settings.addEventListener("click", () => openSettings(state, render));
     actions.append(settings);
-  }
-  if (state.current === "settings") {
-    const back = button("", "Torna alla Home", "icon-button");
+  } else {
+    const { page, scroll } = state.settingsOrigin;
+    const label = NAV_ITEMS.find(([key]) => key === page)[1];
+    const back = button("", page === "home" ? "Torna alla Home" : `Torna a ${label}`, "icon-button");
     back.append(icon("back"));
-    back.addEventListener("click", () => { state.current = "home"; render(); });
+    back.addEventListener("click", () => {
+      state.current = page;
+      render();
+      window.scrollTo(0, scroll);
+      document.querySelector('[aria-label="Apri impostazioni"]')?.focus({ preventScroll: true });
+    });
     actions.append(back);
   }
   header.append(title, actions);
@@ -246,7 +275,7 @@ function homeView(state, render) {
     const copy = state.maintenance.pending ? "Consolidamento mensile in attesa di una copia di sicurezza." :
       backup ? "Ultimo backup esportato almeno 30 giorni fa." : "Nessun backup esportato";
     notice.append(icon("safe"), element("span", "", copy), icon("arrow"));
-    notice.addEventListener("click", () => { state.current = "settings"; state.backupPanel = true; render(); });
+    notice.addEventListener("click", () => { state.backupPanel = true; openSettings(state, render); });
     fragment.append(notice);
   }
   return fragment;
@@ -384,7 +413,7 @@ function wealthView(state, render) {
   toolbar.append(update, history);
   card.append(balance, split, toolbar);
   fragment.append(heading, card, positionList(state, render));
-  if (state.addingPosition) fragment.append(modal("Aggiungi posizione", positionForm(state, render, null), () => { state.addingPosition = false; render(); })); if (state.bulkWealthUpdate) fragment.append(modal("Aggiorna patrimonio", bulkWealthForm(state, render), () => { state.bulkWealthUpdate = false; render(); })); if (state.historyPanel) fragment.append(modal("Storico patrimonio", wealthHistoryPanel(state, render), () => { state.historyPanel = false; state.editingSnapshotId = null; render(); })); if (state.viewingPositionId) { const position = state.positions.find((item) => item.id === state.viewingPositionId); if (position) fragment.append(modal(position.name, positionDetailPanel(state, render, position), () => { state.viewingPositionId = null; render(); })); }
+  if (state.addingPosition) fragment.append(modal("Aggiungi posizione", positionForm(state, null), () => { state.addingPosition = false; render(); })); if (state.bulkWealthUpdate) fragment.append(modal("Aggiorna patrimonio", bulkWealthForm(state, render), () => { state.bulkWealthUpdate = false; render(); })); if (state.historyPanel) fragment.append(modal("Storico patrimonio", wealthHistoryPanel(state, render), () => { state.historyPanel = false; state.editingSnapshotId = null; render(); })); if (state.viewingPositionId) { const position = state.positions.find((item) => item.id === state.viewingPositionId); if (position) fragment.append(modal(position.name, positionDetailPanel(state, position), () => { state.viewingPositionId = null; render(); })); }
   return fragment;
 }
 
@@ -471,15 +500,15 @@ function positionList(state, render) {
       row.setAttribute("aria-description", `${copy.lastChild.textContent}. ${amount}`);
       row.append(badge, copy, element("strong", "row-amount", amount), icon("forward"));
       row.addEventListener("click", () => { state.viewingPositionId = position.id; render(); });
+      row.dataset.editId = position.id;
       group.append(row);
-      if (state.editingPositionId === position.id) group.append(positionForm(state, render, position));
     }
     list.append(group);
   }
   return list;
 }
 
-function positionDetailPanel(state, render, position) {
+function positionDetailPanel(state, position) {
   const panel = element("section", "backup-panel");
   const values = [["Tipo", positionTypeLabel(position.type)], ["Valore attuale", hidden(state, formatEuro(position.currentValueCents))], ["Banca / broker", position.institution], ["ISIN", position.isin], ["Deposito", position.type === "deposit" ? position.depositType === "locked" ? "Vincolato" : "Libero" : null], ["Tasso informativo", position.interestRate], ["Capitale investito", ["etf", "bond"].includes(position.type) ? hidden(state, formatEuro(position.investedCapitalCents ?? 0)) : null], ["Cedola", position.coupon], ["Scadenza", position.maturityDate ? formatCivilDate(position.maturityDate) : null], ["Ultima rilevazione", position.valuedOn ? formatCivilDate(position.valuedOn) : null]];
   const info = element("dl", "position-facts");
@@ -487,12 +516,18 @@ function positionDetailPanel(state, render, position) {
     if (value != null && value !== "") info.append(element("dt", "", label), element("dd", "", value));
   }
   panel.append(info);
-  const edit = button("Modifica posizione", `Modifica ${position.name}`, "primary-button"); edit.addEventListener("click", () => { state.viewingPositionId = null; state.editingPositionId = position.id; render(); }); panel.append(edit); return panel;
+  const edit = button("Modifica posizione", `Modifica ${position.name}`, "primary-button");
+  edit.addEventListener("click", () => {
+    state.viewingPositionId = null;
+    panel.closest(".modal-overlay").remove();
+    state.openEditor("Modifica posizione", positionForm(state, position), position.id);
+  });
+  panel.append(edit);
+  return panel;
 }
 
-function positionForm(state, render, editing = null) {
+function positionForm(state, editing = null) {
   const form = element("form", "position-form");
-  if (editing) form.append(element("h2", "setting-title", "Modifica posizione"));
   const type = selectField("Tipo", "type", [["checking", "Conto corrente"], ["deposit", "Conto deposito"], ["etf", "ETF"], ["bond", "Obbligazione"], ["cash", "Contanti"]]);
   const name = inputField("Nome", "name", "text", "es. Conto principale");
   const institution = inputField("Banca / broker (facoltativo)", "institution", "text", "es. Banca locale"); institution.input.required = false;
@@ -507,8 +542,50 @@ function positionForm(state, render, editing = null) {
   const submit = button(editing ? "Salva modifiche" : "Aggiungi", editing ? "Salva modifiche" : "Aggiungi posizione", "primary-button");
   submit.type = "submit";
   const formActions = element("div", "form-actions");
-  if (editing) { const cancel = button("Annulla", "Annulla modifica", "secondary-button"); cancel.addEventListener("click", () => { state.editingPositionId = null; render(); }); const archive = button("Archivia posizione", "Archivia posizione", "secondary-button"); archive.addEventListener("click", async () => { if (!window.confirm("Archiviare questa posizione? Non conterà più nel patrimonio attuale, ma resterà nello storico.")) return; const now = new Date().toISOString(); const effectiveDate = todayCivilDate(); const archived = { ...editing, status: "archived", archivedAt: now, updatedAt: now }; const remaining = state.positions.filter((item) => item.status !== "archived" && item.id !== editing.id); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId(); await state.database.saveWealthSnapshot({ positions: [archived], replaceSnapshotId: existingSnapshot?.id ?? null, snapshot: { id: snapshotId, effectiveDate, createdAt: existingSnapshot?.createdAt ?? now, updatedAt: now }, snapshotItems: snapshotItemsFor(snapshotId, remaining, createId) }); state.editingPositionId = null; await state.refreshPositions(); }); const remove = button("Cancella conto", "Cancella conto", "delete-button"); remove.addEventListener("click", async () => { if (!window.confirm("Sicuro di voler cancellare?")) return; const now = new Date().toISOString(); const effectiveDate = todayCivilDate(); const remaining = state.positions.filter((item) => item.status !== "archived" && item.id !== editing.id); const existingSnapshot = latestSnapshotForDate(state.snapshots, effectiveDate); const snapshotId = existingSnapshot?.id ?? createId(); await state.database.deleteWealthPosition({ positionId: editing.id, replaceSnapshotId: existingSnapshot?.id ?? null, snapshot: { id: snapshotId, effectiveDate, createdAt: existingSnapshot?.createdAt ?? now, updatedAt: now }, snapshotItems: snapshotItemsFor(snapshotId, remaining, createId) }); state.editingPositionId = null; await state.refreshPositions(); }); formActions.append(archive, remove, cancel); }
-  formActions.append(submit); form.append(type.wrapper, name.wrapper, institution.wrapper, isin.wrapper, value.wrapper, capital.wrapper, deposit.wrapper, interestRate.wrapper, coupon.wrapper, maturity.wrapper, error, formActions);
+  formActions.append(submit);
+  if (editing) {
+    value.wrapper.classList.add("edit-amount");
+    form.append(value.wrapper, name.wrapper, type.wrapper, institution.wrapper, isin.wrapper);
+  } else {
+    form.append(type.wrapper, name.wrapper, institution.wrapper, isin.wrapper, value.wrapper);
+  }
+  form.append(capital.wrapper, deposit.wrapper, interestRate.wrapper, coupon.wrapper, maturity.wrapper);
+  if (editing) {
+    const manage = element("details", "position-management");
+    manage.append(element("summary", "", "Altre azioni"));
+    for (const [label, remove] of [["Archivia posizione", false], ["Cancella conto", true]]) {
+      const action = button(label, label, remove ? "delete-button" : "secondary-button");
+      action.addEventListener("click", async () => {
+        if (submit.disabled || !window.confirm(remove ? "Sicuro di voler cancellare?" :
+          "Archiviare questa posizione? Non conterà più nel patrimonio attuale, ma resterà nello storico.")) return;
+        submit.disabled = true;
+        try {
+          const now = new Date().toISOString();
+          const effectiveDate = todayCivilDate();
+          const remaining = state.positions.filter((item) => item.status !== "archived" && item.id !== editing.id);
+          const existing = latestSnapshotForDate(state.snapshots, effectiveDate);
+          const id = existing?.id ?? createId();
+          const update = {
+            replaceSnapshotId: existing?.id ?? null,
+            snapshot: { id, effectiveDate, createdAt: existing?.createdAt ?? now, updatedAt: now },
+            snapshotItems: snapshotItemsFor(id, remaining, createId)
+          };
+          if (remove) await state.database.deleteWealthPosition({ positionId: editing.id, ...update });
+          else {
+            const archived = { ...editing, status: "archived", archivedAt: now, updatedAt: now };
+            await state.database.saveWealthSnapshot({ positions: [archived], ...update });
+          }
+          await state.refreshAfterSave();
+        } catch (exception) {
+          error.textContent = exception.message || "Operazione non riuscita.";
+          submit.disabled = false;
+        }
+      });
+      manage.append(action);
+    }
+    form.append(manage);
+  }
+  form.append(error, formActions);
   const updateFields = () => { const investing = ["etf", "bond"].includes(type.input.value); const isDeposit = type.input.value === "deposit"; const isBond = type.input.value === "bond"; capital.wrapper.hidden = !investing; capital.input.required = investing; deposit.wrapper.hidden = !isDeposit; interestRate.wrapper.hidden = !isDeposit; isin.wrapper.hidden = !investing; coupon.wrapper.hidden = !isBond; maturity.wrapper.hidden = !(isDeposit || isBond); };
   type.input.addEventListener("change", updateFields);
   if (editing) { type.input.value = editing.type; name.input.value = editing.name; institution.input.value = editing.institution ?? ""; isin.input.value = editing.isin ?? ""; value.input.value = formatEuroInput(editing.currentValueCents); capital.input.value = editing.investedCapitalCents == null ? "" : formatEuroInput(editing.investedCapitalCents); deposit.input.value = editing.depositType ?? "free"; interestRate.input.value = editing.interestRate ?? ""; coupon.input.value = editing.coupon ?? ""; maturity.input.value = editing.maturityDate ?? ""; }
@@ -536,7 +613,6 @@ function positionForm(state, render, editing = null) {
       submit.disabled = false;
       return;
     }
-    state.editingPositionId = null;
     state.addingPosition = false;
     await state.refreshAfterSave(() => {
       if (editing) proposeMovementForBalanceEdit(state, previous, position);
@@ -622,11 +698,8 @@ function movementsView(state, render) {
     context.append(document.createTextNode(details.typeLabel));
     copy.append(element("strong", "position-name movement-title", details.title), context, element("p", "metric-detail", isPlanned ? `${formatCivilDate(movement.date)} · ${movement.recurringTemplateId ? "Ricorrente" : "Una tantum"}` : formatCivilDate(movement.date)));
     const actions = element("div", isPlanned ? "planned-row-actions" : "registered-row-actions");
-    const editMovement = () => {
-      if (isPlanned) state.editingPlannedMovementId = movement.id;
-      else state.editingMovementId = movement.id;
-      render();
-    };
+    const editMovement = () => state.openEditor(isPlanned ? "Modifica previsto" : "Modifica movimento",
+      movementForm(state, movement, { planned: isPlanned }), movement.id);
     const actionError = element("p", "form-error assistant-message");
     actionError.setAttribute("role", "alert");
     copy.append(actionError);
@@ -642,8 +715,6 @@ function movementsView(state, render) {
         more.focus({ preventScroll: true });
         return;
       }
-      if (isPlanned && state.editingPlannedMovementId === movement.id) state.editingPlannedMovementId = null;
-      if (!isPlanned && state.editingMovementId === movement.id) state.editingMovementId = null;
       await state.refreshAfterSave();
     };
     const moreActions = [];
@@ -651,10 +722,9 @@ function movementsView(state, render) {
       moreActions.push({ label: "Modifica", run: editMovement });
       if (movement.recurringTemplateId) {
         moreActions.push({ label: "Modifica ricorrenza", run: () => {
-          state.current = "settings";
           state.recurringPlannedPanel = true;
           state.editingRecurringTemplateId = movement.recurringTemplateId;
-          render();
+          openSettings(state, render);
         } });
       }
     }
@@ -664,6 +734,7 @@ function movementsView(state, render) {
     actions.append(value);
     if (!isPlanned) {
       const edit = button("Modifica", `Modifica movimento ${category?.name ?? ""}`, "registered-edit-button");
+      edit.dataset.editId = movement.id;
       edit.addEventListener("click", editMovement);
       actions.append(edit);
     } else if (!readOnly) {
@@ -680,16 +751,15 @@ function movementsView(state, render) {
           actionError.textContent = "Non è stato possibile registrare il movimento previsto.";
           return;
         }
-        state.editingPlannedMovementId = null;
         await state.refreshAfterSave(() => proposeBalanceForNewMovement(state, registered));
       });
       actions.append(register);
     }
+    if (isPlanned) more.dataset.editId = movement.id;
     actions.append(more);
     row.append(copy, actions); list.append(row);
-    if ((!isPlanned && state.editingMovementId === movement.id) || (isPlanned && state.editingPlannedMovementId === movement.id)) list.append(movementForm(state, render, movement, { planned: isPlanned }));
   }
-  fragment.append(list); if (state.addingMovement) fragment.append(modal("Nuovo movimento", movementForm(state, render, null), () => { state.addingMovement = false; render(); })); if (state.addingPlannedMovement) fragment.append(modal("Nuovo previsto", movementForm(state, render, null, { planned: true }), () => { state.addingPlannedMovement = false; render(); })); return fragment;
+  fragment.append(list); if (state.addingMovement) fragment.append(modal("Nuovo movimento", movementForm(state, null), () => { state.addingMovement = false; render(); })); if (state.addingPlannedMovement) fragment.append(modal("Nuovo previsto", movementForm(state, null, { planned: true }), () => { state.addingPlannedMovement = false; render(); })); return fragment;
 }
 
 export function movementListDetails(movement, categoryName) {
@@ -742,9 +812,8 @@ function monthSelector(state, render, { analysis = false } = {}) {
   return selector;
 }
 
-function movementForm(state, render, editing = null, { planned = false, assistant, dismiss } = {}) {
+function movementForm(state, editing = null, { planned = false, assistant, dismiss } = {}) {
   const form = element("form", "position-form");
-  if (editing) form.append(element("h2", "setting-title", `Modifica ${planned ? "previsto" : "movimento"}`));
   const kind = selectField("Tipo", "kind", [["expense", "Uscita"], ["income", "Entrata"]]);
   const expenseType = selectField("Tipologia di spesa", "expenseType", [["fixed", "Fissa"], ["variable", "Variabile"], ["extraordinary", "Straordinaria"]]);
   const category = selectField("Categoria", "category", []);
@@ -794,17 +863,9 @@ function movementForm(state, render, editing = null, { planned = false, assistan
   updateCategories();
   if (editing) category.input.value = editing.categoryId;
   const formActions = element("div", "form-actions");
-  if (editing || assistant) {
+  if (assistant) {
     const cancel = button("Annulla", "Annulla", "secondary-button");
-    cancel.addEventListener("click", () => {
-      if (assistant) {
-        dismiss();
-      } else {
-        if (planned) state.editingPlannedMovementId = null;
-        else state.editingMovementId = null;
-        render();
-      }
-    });
+    cancel.addEventListener("click", dismiss);
     formActions.append(cancel);
   }
   formActions.append(submit);
@@ -815,6 +876,11 @@ function movementForm(state, render, editing = null, { planned = false, assistan
       element("p", "feature-note", "Il saldo del conto è già stato aggiornato."),
       expenseType.wrapper, category.wrapper
     );
+  } else if (editing) {
+    amount.wrapper.classList.add("edit-amount");
+    const types = element("div", "edit-types");
+    types.append(kind.wrapper, expenseType.wrapper);
+    form.append(amount.wrapper, types, category.wrapper);
   } else {
     form.append(kind.wrapper, expenseType.wrapper, category.wrapper, amount.wrapper);
   }
@@ -864,8 +930,6 @@ function movementForm(state, render, editing = null, { planned = false, assistan
       return;
     }
     if (assistant && state.assistant === assistant) state.assistant = null;
-    state.editingMovementId = null;
-    state.editingPlannedMovementId = null;
     state.addingMovement = false;
     state.addingPlannedMovement = false;
     await state.refreshAfterSave(() => {
@@ -1054,9 +1118,24 @@ function movementAnalysisCard(state) {
   filters.append(range.wrapper, year.wrapper);
   heading.append(element("h2", "setting-title", "Bilancio mensile"), filters);
   const content = element("div", "balance-content");
-  card.append(heading, content);
+  const toggle = element("div", "balance-switch");
+  toggle.setAttribute("role", "group");
+  toggle.setAttribute("aria-label", "Visualizzazione del bilancio");
+  for (const [view, label, glyph] of [["chart", "Grafico", "analysis"], ["table", "Tabella", "table"]]) {
+    const choice = button(label, label, "balance-choice");
+    choice.prepend(icon(glyph));
+    choice.dataset.view = view;
+    choice.addEventListener("click", () => {
+      if (state.balanceView === view) return;
+      state.balanceView = view;
+      update();
+    });
+    toggle.append(choice);
+  }
+  card.append(heading, toggle, content);
 
   const update = () => {
+    for (const item of toggle.children) item.setAttribute("aria-pressed", String(item.dataset.view === state.balanceView));
     year.wrapper.hidden = range.input.value !== "year";
     const selectedPeriod = year.wrapper.hidden ? range.input.value : year.input.value;
     let period;
@@ -1072,15 +1151,19 @@ function movementAnalysisCard(state) {
       ["Entrate del periodo", period.incomeCents], ["Uscite del periodo", -period.expenseCents]]) {
       const metric = element("div", "investment-metric");
       const tone = state.amountsHidden ? "" : cents > 0 ? "positive" : cents < 0 ? "negative" : "";
-      metric.append(element("span", "metric-detail", label), element("strong", tone, balanceAmount(state, cents)));
+      const amount = balanceAmount(state, cents);
+      if (amount.length > 13) summary.classList.add("balance-summary-wide");
+      metric.append(element("span", "metric-detail", label), element("strong", tone, amount));
       summary.append(metric);
     }
     content.replaceChildren(summary);
     if (!period.months.some(({ balanceCents }) => balanceCents !== null)) {
       content.append(element("p", "empty-copy", "Nessun movimento registrato nel periodo."));
     }
-    if (period.months.length && !state.amountsHidden) content.append(monthlyBalancePlot(period.months));
-    if (period.months.length && state.amountsHidden) content.append(element("p", "metric-detail", "Importi nascosti"));
+    if (!period.months.length) return;
+    if (state.amountsHidden) content.append(element("p", "metric-detail", "Importi nascosti"));
+    else if (state.balanceView === "table") content.append(balanceTable(period));
+    else content.append(monthlyBalancePlot(period.months));
   };
   range.input.addEventListener("change", () => { state.balancePeriod = range.input.value; update(); });
   year.input.addEventListener("change", () => { state.balanceYear = year.input.value; update(); });
@@ -1090,6 +1173,50 @@ function movementAnalysisCard(state) {
 
 function balanceAmount(state, cents) {
   return hidden(state, formatEuro(cents, { signDisplay: "exceptZero" }));
+}
+
+function balanceTable({ months, totalCents }) {
+  const annual = months.length > 12;
+  const start = months[0].month;
+  const end = months.at(-1).month;
+  const sameYear = start.slice(0, 4) === end.slice(0, 4);
+  const shortMonth = (month) => BALANCE_MONTHS[Number(month.slice(5)) - 1];
+  const shortDate = (month) => `${shortMonth(month)} ${month.slice(0, 4)}`;
+  const table = element("table", "balance-table");
+  table.setAttribute("aria-label", annual ? "Bilancio per anno" : "Bilancio per mese");
+  const addRow = (section, label, cents, detail = "") => {
+    const row = section.insertRow();
+    const heading = element("th", "", label);
+    heading.scope = "row";
+    if (detail) heading.append(element("small", "", detail));
+    const cell = element("td", cents > 0 ? "positive" : cents < 0 ? "negative" : "",
+      cents === null ? "—" : formatEuro(cents, { signDisplay: "exceptZero" }));
+    if (cell.textContent.length > 14) table.classList.add("balance-table-wide");
+    if (cents === null) cell.setAttribute("aria-label", "Nessun movimento registrato");
+    row.append(heading, cell);
+  };
+  const total = sameYear ? `Totale ${start.slice(0, 4)}` : "Totale periodo";
+  const extent = sameYear && months.length === 12 ? "" : start === end ? shortDate(start) : `${shortDate(start)} – ${shortDate(end)}`;
+  addRow(table.createTHead(), total, totalCents, extent);
+  const body = table.createTBody();
+  if (annual) {
+    for (const row of annualBalances(months)) {
+      const first = shortMonth(row.start);
+      const last = shortMonth(row.end);
+      const detail = first === last ? first : first === "Gen" && last === "Dic" ? "" : `${first} – ${last}`;
+      addRow(body, row.year, row.balanceCents, detail);
+    }
+  } else {
+    for (const { month, balanceCents } of months) {
+      const name = formatMonth(month);
+      const label = name[0].toUpperCase() + name.slice(1);
+      addRow(body, sameYear ? label.split(" ")[0] : label, balanceCents);
+    }
+  }
+  if (body.querySelector("td[aria-label]")) {
+    table.createCaption().textContent = "—  Nessun movimento registrato";
+  }
+  return table;
 }
 
 function balanceScale(months) {
@@ -1129,8 +1256,10 @@ function monthlyBalancePlot(months) {
   const { ticks, y } = balanceScale(months);
   const zero = y(0);
   const grid = svgNode("svg", { class: "balance-grid", height: BALANCE_PLOT_HEIGHT, "aria-hidden": "true" });
+  const compact = new Intl.NumberFormat("it-IT", { notation: "compact", maximumFractionDigits: 2 });
   for (const tick of ticks) {
-    const label = element("span", tick === 0 ? "balance-axis-zero" : "", formatEuro(tick));
+    const text = Math.abs(tick) >= 100_000_000 ? `${compact.format(tick / 100)} €` : formatEuro(tick);
+    const label = element("span", tick === 0 ? "balance-axis-zero" : "", text);
     label.style.top = `${y(tick)}px`;
     axis.append(label);
     grid.append(svgNode("line", { x1: 0, x2: "100%", y1: y(tick), y2: y(tick), class: tick === 0 ? "balance-zero-line" : "chart-grid" }));
@@ -1185,16 +1314,14 @@ function monthlyBalancePlot(months) {
     } else {
       const end = y(balanceCents);
       mark.append(svgNode("rect", { x: "50%", y: Math.min(zero, end), width: 24, height: Math.abs(zero - end), rx: 3, transform: "translate(-12 0)", class: balanceCents > 0 ? "balance-gain" : "balance-loss" }));
-      const inline = element("span", value.length > 10 ? "balance-inline balance-inline-wide" : "balance-inline", value);
-      inline.style.top = `${end + (balanceCents > 0 ? -15 : 2)}px`;
-      inline.setAttribute("aria-hidden", "true");
-      if (value.length > 15) inline.hidden = true;
-      column.append(inline);
     }
     if (balanceCents !== null) latestRecorded = column;
     const label = element("span", "balance-month-label", abbreviation);
     label.setAttribute("aria-hidden", "true");
-    column.append(mark, label);
+    const amount = element("span", "balance-inline", balanceCents === null ? "—" : value);
+    if (balanceCents) amount.classList.add(balanceCents > 0 ? "positive" : "negative");
+    amount.setAttribute("aria-hidden", "true");
+    column.append(mark, label, amount);
     columns.append(column);
   }
 
@@ -1207,11 +1334,24 @@ function monthlyBalancePlot(months) {
     legend.append(item);
   }
   figure.append(legend);
-  requestAnimationFrame(() => {
-    if (viewport.isConnected && latestRecorded) {
-      viewport.scrollLeft = latestRecorded.offsetLeft + latestRecorded.offsetWidth * 2 - viewport.clientWidth;
-    }
-  });
+  // Distribuisce lo spazio residuo tra colonne intere, anche ruotando il telefono.
+  let visible;
+  const alignMonths = () => {
+    if (!viewport.isConnected || !viewport.clientWidth) return;
+    const first = visible ? Math.round(viewport.scrollLeft / (plot.offsetWidth / months.length)) : null;
+    plot.style.removeProperty("width");
+    const available = viewport.clientWidth;
+    const minimum = plot.getBoundingClientRect().width / months.length;
+    visible = Math.max(1, Math.min(months.length, Math.floor(available / minimum)));
+    const width = available / visible;
+    plot.style.width = `${width * months.length}px`;
+    const index = latestRecorded && first === null
+      ? Math.round(latestRecorded.offsetLeft / width) + (visible >= 3 ? 2 : 1) - visible
+      : first ?? 0;
+    viewport.scrollLeft = Math.max(0, index) * width;
+  };
+  if (window.ResizeObserver) new window.ResizeObserver(alignMonths).observe(viewport);
+  else window.requestAnimationFrame(alignMonths);
   return figure;
 }
 

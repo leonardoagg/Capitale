@@ -5,13 +5,13 @@
 .balance-card .balance-filters .form-field:not([hidden]) { display: grid; min-width: 0; gap: 3px; }
 .balance-filters .form-field[hidden] { display: none; }
 .balance-card .balance-filters select { width: 100%; max-width: 100%; padding-inline: 8px; font-size: .8rem; }
-.balance-content { display: grid; gap: 10px; min-width: 0; margin-top: 12px; }
+.balance-content { display: grid; gap: 10px; min-width: 0; margin-top: 12px; container-type: inline-size; }
 .balance-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .balance-summary .investment-metric { align-content: start; gap: 3px; }
 .balance-summary .metric-detail { margin: 0; line-height: 1.2; }
 .balance-summary strong { overflow-wrap: anywhere; }
-.balance-summary .positive { color: var(--gain); }
-.balance-summary .negative { color: var(--loss); }
+.balance-card .positive { color: var(--gain); }
+.balance-card .negative { color: var(--loss); }
 
 .balance-tooltip {
   display: flex;
@@ -35,48 +35,47 @@
 .balance-axis { position: relative; display: grid; text-align: right; max-width: 28vw; font-size: .6875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .balance-axis span { position: relative; grid-area: 1 / 1; align-self: start; transform: translateY(-50%); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .balance-axis .balance-axis-zero { color: var(--text); }
-.balance-scroll { min-width: 0; overflow-x: auto; scrollbar-width: thin; }
-.balance-plot { --month-width: 64px; position: relative; display: flex; min-width: calc(var(--month-width) * var(--month-count)); }
+.balance-scroll { min-width: 0; overflow-x: auto; scrollbar-width: thin; scroll-snap-type: x mandatory; }
+.balance-plot {
+  position: relative;
+  display: grid;
+  width: max-content;
+  min-width: 100%;
+  grid-template-columns: repeat(var(--month-count), 1fr);
+}
 .balance-card .balance-grid { position: absolute; inset: 0; margin: 0; pointer-events: none; }
 .balance-grid .balance-zero-line { stroke: var(--muted); stroke-width: 1.25; }
-.balance-year { display: flex; flex: var(--year-months) 0 calc(var(--month-width) * var(--year-months)); flex-direction: column; min-width: 0; }
+.balance-year { grid-column: span var(--year-months); display: grid; grid-template-columns: subgrid; }
+.balance-columns, .balance-year-footer { grid-column: 1 / -1; }
+.balance-columns { display: grid; grid-template-columns: subgrid; }
 .balance-year + .balance-year { box-shadow: inset 1px 0 var(--line); }
-.balance-columns { display: flex; }
 .balance-month {
   position: relative;
-  flex: 1 0 var(--month-width);
+  min-width: 5rem;
+  scroll-snap-align: start;
   padding: 0 0 4px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
 }
 .balance-month:focus-visible { outline: 2px solid var(--liquid); outline-offset: -2px; }
 .balance-month[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
-.balance-card .balance-month svg { margin: 0; overflow: visible; }
+.balance-card .balance-month svg { margin: 0; width: 0; min-width: 100%; overflow: visible; }
 .balance-gain { fill: var(--gain); }
 .balance-loss { fill: var(--loss); }
 .balance-neutral { fill: var(--muted); }
 .balance-missing { fill: var(--card); stroke: var(--muted); }
 .balance-inline {
-  position: absolute;
-  left: 50%;
-  width: 100%;
-  transform: translateX(-50%);
+  display: block;
+  padding: 3px 5px 6px;
   color: var(--text);
-  font-size: .625rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  pointer-events: none;
-}
-.balance-inline-wide { display: none; }
-@container (min-width: 96px) {
-  .balance-inline-wide:not([hidden]) { display: block; }
+  font-size: .75rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 .balance-month-label, .balance-year-footer { font-size: .75rem; }
 .balance-year-footer { padding-inline: 4px; border-top: 1px solid var(--line); color: var(--muted); }
@@ -84,3 +83,53 @@
 .balance-legend { flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
 .balance-legend > span { display: inline-flex; align-items: center; gap: 4px; }
 .balance-card .balance-legend svg { width: 9px; margin: 0; }
+
+.balance-switch {
+  display: flex;
+  padding: 3px;
+  margin-top: 14px;
+  border-radius: 13px;
+  background: #10181b;
+}
+.balance-choice {
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  flex: 1;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: .875rem;
+  font-weight: 650;
+}
+.balance-card .balance-choice svg { width: 17px; margin: 0; }
+.balance-choice[aria-pressed=true] { color: var(--text); background: var(--card-raised); }
+.balance-table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  font-size: .91rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.balance-table th, .balance-table td { padding: 11px 8px; border-bottom: 1px solid var(--line); }
+.balance-table th { text-align: left; font-weight: 500; width: 45%; }
+.balance-table td { text-align: right; font-weight: 640; }
+.balance-table thead > tr > * { background: var(--card-raised); font-weight: 700; border: 0; }
+.balance-table thead th { border-radius: 12px 0 0 12px; }
+.balance-table thead td { border-radius: 0 12px 12px 0; font-size: 1rem; }
+.balance-table small, .balance-table caption, .balance-table td[aria-label] { color: var(--muted); font-weight: 450; }
+.balance-table small { display: block; margin-top: 2px; }
+.balance-table caption { caption-side: bottom; text-align: left; font-size: .8rem; padding: 10px 8px 0; }
+@container (max-width: 23rem) {
+  .balance-summary-wide { grid-template-columns: 1fr; }
+  .balance-table-wide tr { display: grid; padding-block: 4px; }
+  .balance-table-wide th { width: auto; padding-block: 6px 0; border: 0; }
+  .balance-table-wide td { padding-block: 3px 6px; }
+  .balance-table-wide thead th { border-radius: 12px 12px 0 0; }
+  .balance-table-wide thead td { border-radius: 0 0 12px 12px; }
+}
