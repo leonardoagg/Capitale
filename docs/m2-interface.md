@@ -3,7 +3,7 @@
 ## Implementazione
 
 - Interfaccia mobile-first Dark finanziaria con token di colore, safe area iOS, barra inferiore persistente, focus visibile e supporto `prefers-reduced-motion`.
-- Navigazione locale tra Home, Patrimonio, Movimenti e Analisi; Impostazioni accessibile dalla Home e con ritorno esplicito.
+- Navigazione locale tra Home, Patrimonio, Movimenti e Analisi; Impostazioni accessibili da tutte e quattro le sezioni, con ritorno alla sezione di provenienza.
 - Stati vuoti trasparenti: nessun valore patrimoniale, grafico, rendimento o dato dimostrativo è inventato.
 - Il controllo occhio è già operativo per la riservatezza visiva degli importi mostrati; non è una misura di sicurezza o cifratura.
 - Le Impostazioni comprendono categorie, ricorrenze previste, backup/ripristino, PIN, cancellazione locale e stato della persistenza dello storage.
@@ -37,3 +37,15 @@ I tre puntini di Previsti e Registrati aprono lo stesso pannello dal basso. Il d
 Verificati con la demo sintetica l’ultimo elemento dei due elenchi, l’apertura del modello ricorrente, l’annullamento e la conferma dell’eliminazione. Collaudo in Chrome a 320 × 568, 390 × 844 e 1280 × 720, con riapertura offline, e in WebKit a 390 × 844. In Chrome a 390 × 844, dopo la chiusura di tutte le schede l’aggiornamento della cache da v65 a v66 ha conservato un previsto sintetico e il nuovo pannello si è aperto anche offline. La stessa prova è passata con l’aggiornamento da v66 a v67 per Capitale 1.0.2.
 
 **Verifica pendente su iPhone:** in Safari e dalla PWA installata, aprire la demo, entrare in Movimenti e scorrere fino all’ultima riga di ciascuna scheda. Aprire i tre puntini, verificare che «Elimina» sia interamente visibile e annullare la conferma. Ripetere dopo avere ruotato il dispositivo.
+
+## Modifiche e bilancio · 16 dicembre 2026
+
+Il dialogo nativo di modifica riusa il pannello dei tre puntini. L’intestazione e i comandi restano fuori dall’area scorrevole dei campi. Il pannello segue la porzione visibile del browser quando si apre la tastiera. La chiusura confronta i valori con quelli iniziali e richiede conferma se sono cambiati. Dopo l’eventuale assistente, il focus torna al controllo della riga, oppure alla sezione attiva se la riga è scomparsa. L’ingranaggio è disponibile sulle quattro pagine principali durante lo scorrimento. Durante la modifica il dialogo mantiene il focus.
+
+Il grafico ripartisce lo spazio disponibile tra colonne intere in base alla larghezza necessaria per gli importi. La tabella condivide i mesi e il totale del grafico. Una finestra mobile di 24 mesi da aprile 2024 a marzo 2026 ha tre righe annuali, da aprile a dicembre 2024, tutto il 2025 e da gennaio a marzo 2026. Si sommano solo i mesi selezionati con registrazioni. La media resta mensile. I filtri, la vista e la posizione di ritorno sono temporanei. Non sono necessari nuovi campi in IndexedDB o nei backup.
+
+### Prova da ripetere su iPhone
+
+1. Aprire la demo in Safari e nella PWA. Modificare un’obbligazione, un registrato e un previsto dai tre puntini. Con tastiera aperta raggiungere l’ultimo campo, verificare che restino accessibili «Annulla» e «Salva modifiche», annullare lo scarto e infine salvare.
+2. In Analisi → Movimenti verificare valori positivi e negativi a quattro cifre, ruotare il telefono, scorrere tra anni e confrontare il grafico con la tabella per tutti i periodi. Provare l’occhio in entrambe le viste.
+3. Scorrere la tabella, aprire le Impostazioni e tornare indietro. Controllare vista, anno e posizione di scorrimento. Ripetere dopo la riapertura offline.

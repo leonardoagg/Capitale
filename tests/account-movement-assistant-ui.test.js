@@ -280,7 +280,7 @@ test("nuova uscita: solo conti compatibili, anteprima negativa, un solo salvatag
   assert.equal("accountLink" in after.movements[0], false);
 
   ui.click("Modifica movimento Supermercato");
-  const edit = ui.find(".movement-ledger form");
+  const edit = ui.find(".edit-sheet[open] form");
   ui.fill("amount", "40", edit);
   await ui.finish(edit);
   ui.noProposal();
@@ -447,7 +447,7 @@ test("previsti e ricorrenze restano separati, la conversione esplicita propone i
   const sheet = ui.find(".action-sheet[open]");
   assert.deepEqual([...sheet.querySelectorAll(".action-sheet-button")].map((choice) => choice.textContent), ["Modifica", "Elimina"]);
   ui.click("Modifica", sheet);
-  const edit = ui.find(".movement-ledger form");
+  const edit = ui.find(".edit-sheet[open] form");
   ui.fill("amount", "40", edit);
   await ui.finish(edit);
   ui.noProposal();
@@ -592,4 +592,53 @@ test("il ripristino tramite l’interfaccia non genera proposte, una preferenza 
   assert.equal(ui.find("[role=switch]").checked, true);
   const byId = (left, right) => left.id.localeCompare(right.id);
   assert.deepEqual((await ui.db.getAll(STORE.movements)).sort(byId), JSON.parse(legacy).data.movements.sort(byId));
+});
+
+test("modifica in un solo pannello, conferma dello scarto e ritorno al controllo di origine", async (t) => {
+  const ui = await setup(t, { prepare: (db) => db.put(STORE.movements, expense) });
+  const before = await ui.db.exportData();
+  const form = ui.beginPosition(checking.name);
+  assert.equal(document.querySelectorAll(".modal-overlay").length, 1);
+  assert.equal(document.querySelector(".holding-group form"), null);
+  const sheet = ui.find("dialog.edit-sheet[open]");
+  assert.equal(ui.find(".edit-fields input", sheet).name, "value");
+  assert.equal(ui.find(".form-actions", sheet).closest(".edit-fields"), null);
+  ui.fill("value", "400,17", form);
+  let prompts = 0;
+  window.confirm = () => ++prompts === 3;
+  sheet.dispatchEvent(new window.Event("cancel", { cancelable: true }));
+  ui.click("Chiudi", sheet);
+  assert.equal(ui.field("value", sheet).value, "400,17");
+  ui.click("Annulla", sheet);
+  assert.equal(prompts, 3);
+  assert.equal(sheet.isConnected, false);
+  assert.equal(document.activeElement, ui.button("Dettagli Conto sintetico"));
+
+  ui.click("Movimenti");
+  ui.click("Modifica movimento Supermercato");
+  assert.equal(document.querySelector(".movement-ledger form"), null);
+  const editor = ui.find(".edit-sheet[open]");
+  assert.equal(ui.find(".edit-fields input", editor).name, "amount");
+  ui.fill("amount", "40", editor);
+  ui.fill("amount", "30,00", editor);
+  editor.click();
+  assert.equal(prompts, 3);
+  assert.equal(editor.isConnected, false);
+  assert.equal(document.activeElement, ui.button("Modifica movimento Supermercato"));
+  assert.deepEqual(await ui.db.exportData(), before);
+});
+
+test("l'ingranaggio apre le Impostazioni dalle quattro sezioni e ritorna al punto di partenza", async (t) => {
+  const ui = await setup(t);
+  window.scrollTo = (_, y) => { window.scrollY = y; };
+  for (const section of ["Home", "Patrimonio", "Movimenti", "Analisi"]) {
+    ui.click(section);
+    window.scrollY = 350;
+    ui.click("Apri impostazioni");
+    assert.equal(window.scrollY, 0);
+    ui.click(section === "Home" ? "Torna alla Home" : `Torna a ${section}`);
+    assert.equal(window.scrollY, 350);
+    assert.equal(ui.button(section).getAttribute("aria-current"), "page");
+    assert.equal(document.activeElement, ui.button("Apri impostazioni"));
+  }
 });

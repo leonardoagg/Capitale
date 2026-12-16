@@ -25,7 +25,7 @@ Capitale riunisce in un'unica app la visione di più conti e investimenti e il r
 
 ## 2. Navigazione
 
-Barra inferiore persistente con quattro sezioni: **Home**, **Patrimonio**, **Movimenti**, **Analisi**. Impostazioni accessibili dall'ingranaggio nella Home. Home è la schermata iniziale. Il pulsante «Nuovo movimento» è facilmente raggiungibile da Home e Movimenti. Navigazione coerente, ritorno dalle schede di dettaglio, nessuna procedura di registrazione account.
+Barra inferiore persistente con quattro sezioni: **Home**, **Patrimonio**, **Movimenti**, **Analisi**. L’intestazione con occhio e ingranaggio resta visibile durante lo scorrimento in ciascuna delle quattro sezioni. La freccia delle Impostazioni riporta alla sezione di origine, conservando i filtri e la posizione di scorrimento. Home è la schermata iniziale. Il pulsante «Nuovo movimento» è facilmente raggiungibile da Home e Movimenti. Navigazione coerente, ritorno dalle schede di dettaglio, nessuna procedura di registrazione account.
 
 | Schermata | Contenuto |
 |---|---|
@@ -34,6 +34,8 @@ Barra inferiore persistente con quattro sezioni: **Home**, **Patrimonio**, **Mov
 | Movimenti / Movimenti mensili | Selettore mese, schede **Registrati** e **Previsti**, totali separati, ripartizione delle spese, elenco e inserimento/modifica |
 | Analisi | Grafici patrimoniali e dei movimenti, distinti per contesto |
 | Impostazioni | Categorie, inserimento assistito, privacy/PIN, backup, esportazione e ripristino |
+
+Per modificare una posizione, un movimento registrato o un previsto, aprire un pannello dal basso con il resto della pagina inattivo e oscurato. Evidenziare il valore o importo e mantenere «Annulla» e «Salva modifiche» accessibili mentre scorrono i campi. Chiedere conferma prima di scartare modifiche non salvate. Tornare alla riga di origine se ancora presente. L’eventuale proposta dell’assistente rimane separata e successiva al salvataggio.
 
 In fondo alle Impostazioni, mostrare la versione dell’app in uso anche offline.
 
@@ -185,6 +187,7 @@ Cinque visualizzazioni nella V1.0, realizzate con SVG locali e con valori leggib
 - Filtri patrimoniali da un mese a tutto lo storico. Il bilancio unisce riepiloghi consolidati e movimenti dettagliati, con entrate e uscite del periodo. La suddivisione delle spese permette di selezionare solo i tre mesi attivi con dettaglio disponibile. Non inventare snapshot in giorni senza rilevazione: asse cronologico e punti reali; eventuale linea tra punti è soltanto connessione visiva.
 - Il filtro di Andamento investimenti è indipendente da quello di Andamento patrimonio. Si apre su «Tutto lo storico» e usa le stesse finestre rispetto alla data dell’ultima fotografia patrimoniale. Il grafico usa le rilevazioni con investimenti, incluse quelle con valori pari a zero. Gli indicatori della situazione attuale si riferiscono all’ultima fotografia patrimoniale. La variazione del valore confronta la prima e l’ultima rilevazione di investimenti nel periodo.
 - Il menu «Periodo» del Bilancio mensile si apre su «Ultimo anno». Gli intervalli di 12, 24 e 36 mesi terminano nel mese corrente. «Tutto il periodo» parte dal primo mese registrato. «Seleziona anno» mostra un secondo menu con gli anni solari dal corrente al primo anno dello storico, anche se privi di registrazioni. La scelta dell’anno si conserva nella sessione. Il bilancio del periodo somma i valori mensili. La media conta i mesi del periodo dall’inizio dello storico, inclusi quelli senza registrazioni e il mese corrente se compreso. In assenza di mesi coperti la media non è disponibile. Il tocco o la tastiera mostrano il valore esatto del mese nel tooltip.
+- Il Bilancio mensile offre «Grafico» (iniziale) e «Tabella» con gli stessi filtri e totali. Conservare la vista nella sessione. Nel grafico mostrare sotto ogni mese l’importo completo in euro con segno e centesimi, consentendo lo scorrimento orizzontale. Nella tabella mostrare prima il totale e poi il dettaglio cronologico. «Ultimo anno» e «Seleziona anno» usano righe mensili. Gli ultimi 2 o 3 anni usano righe per anno solare, limitate ai mesi selezionati. «Tutto il periodo» usa mesi fino a 12 mesi inclusi, poi anni. Esplicitare gli intervalli parziali, distinguere «—» (nessuna registrazione) da «0,00 €» e rispettare l’oscuramento in entrambe le viste.
 - Se disponibili, per il confronto usare la fotografia alla data di riferimento o l'ultima precedente, segnalando la data effettiva; non presentare una rilevazione lontana come esattamente all'inizio del periodo.
 - Anelli e percentuali di allocazione non devono rappresentare importi negativi come fette positive: se saldi negativi rendono la ripartizione non significativa, mostrare importi in elenco/barre firmate e una spiegazione. Gestire totali nulli e assenza di dati.
 - Con un solo snapshot mostrare un punto e la data, senza trend fittizio. Rendere disponibili i valori anche in testo per accessibilità.
